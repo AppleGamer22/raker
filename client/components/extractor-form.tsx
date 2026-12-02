@@ -136,6 +136,15 @@ export function useExtractorForm<
 	}, [autoSubmitWhen, form, search, username]);
 
 	const searchKey = JSON.stringify(search);
+	const isDefaultSearch = Object.values(search).every((value) => !value);
+	const [prevSearchKey, setPrevSearchKey] = useState(searchKey);
+	if (prevSearchKey !== searchKey) {
+		setPrevSearchKey(searchKey);
+		if (isDefaultSearch && result !== null) {
+			setResult(null);
+		}
+	}
+
 	useEffect(() => {
 		// If the form is submitting, ignore incoming search props until it is done
 		if (form.state.isSubmitting) return;
@@ -143,6 +152,16 @@ export function useExtractorForm<
 			form.setFieldValue(key as never, value as never);
 		}
 	}, [form, search, searchKey]);
+
+	// for resetting the route's search parameters to default when deleting a post
+	const prevResultRef = useRef<MessageShape<TMutation["output"]> | null>(null);
+	useEffect(() => {
+		const hadResult = prevResultRef.current !== null;
+		prevResultRef.current = result;
+		if (hadResult && result === null && !isDefaultSearch) {
+			void navigate({ search: {} as never, replace: true });
+		}
+	}, [isDefaultSearch, navigate, result]);
 
 	return {
 		form,
