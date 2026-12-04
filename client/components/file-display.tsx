@@ -66,9 +66,7 @@ export function postTypeString(type: PostType): string {
 }
 
 async function estimateImageCrop(img: HTMLImageElement): Promise<BoundingBox> {
-	const vision = await FilesetResolver.forVisionTasks(
-		"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm",
-	);
+	const vision = await FilesetResolver.forVisionTasks("/wasm");
 	const objectDetector = await ObjectDetector.createFromOptions(vision, {
 		baseOptions: {
 			modelAssetPath: import.meta.env.VITE_MODEL_URL,
@@ -77,45 +75,49 @@ async function estimateImageCrop(img: HTMLImageElement): Promise<BoundingBox> {
 		runningMode: "IMAGE",
 		scoreThreshold: 0.5,
 	});
-	const { detections } = objectDetector.detect(img);
+	try {
+		const { detections } = objectDetector.detect(img);
 
-	const validDetections = detections.filter(
-		({ boundingBox, categories }) =>
-			boundingBox !== undefined && categories.find(({ categoryName }) => categoryName === "person"),
-	);
-	if (validDetections.length === 0)
+		const validDetections = detections.filter(
+			({ boundingBox, categories }) =>
+				boundingBox !== undefined && categories.find(({ categoryName }) => categoryName === "person"),
+		);
+		if (validDetections.length === 0)
+			return {
+				height: 0,
+				width: 0,
+				originX: 0,
+				originY: 0,
+				angle: 0,
+			};
+
+		let minX = Infinity;
+		let minY = Infinity;
+		let maxX = -Infinity;
+		let maxY = -Infinity;
+
+		for (const detection of validDetections) {
+			const { originX, originY, width, height } = detection.boundingBox!;
+
+			const right = originX + width;
+			const bottom = originY + height;
+
+			if (originX < minX) minX = originX;
+			if (originY < minY) minY = originY;
+			if (right > maxX) maxX = right;
+			if (bottom > maxY) maxY = bottom;
+		}
+
 		return {
-			height: 0,
-			width: 0,
-			originX: 0,
-			originY: 0,
+			originX: minX,
+			originY: minY,
+			width: maxX - minX,
+			height: maxY - minY,
 			angle: 0,
 		};
-
-	let minX = Infinity;
-	let minY = Infinity;
-	let maxX = -Infinity;
-	let maxY = -Infinity;
-
-	for (const detection of validDetections) {
-		const { originX, originY, width, height } = detection.boundingBox!;
-
-		const right = originX + width;
-		const bottom = originY + height;
-
-		if (originX < minX) minX = originX;
-		if (originY < minY) minY = originY;
-		if (right > maxX) maxX = right;
-		if (bottom > maxY) maxY = bottom;
+	} finally {
+		objectDetector.close();
 	}
-
-	return {
-		originX: minX,
-		originY: minY,
-		width: maxX - minX,
-		height: maxY - minY,
-		angle: 0,
-	};
 }
 
 export function FilesCarousel({
