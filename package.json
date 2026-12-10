@@ -23,7 +23,7 @@
 		"@tanstack/react-form": "^1.33.6",
 		"@tanstack/react-query": "^5.108.6",
 		"@tanstack/react-query-devtools": "^5.108.5",
-		"@tanstack/react-router": "^1.170.45",
+		"@tanstack/react-router": "^1.171.0",
 		"@tanstack/react-router-devtools": "^1.167.4",
 		"@tanstack/router-plugin": "^1.170.0",
 		"class-variance-authority": "^0.7.1",
