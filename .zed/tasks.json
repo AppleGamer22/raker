@@ -1,0 +1,7 @@
+[
+  {
+    "label": "git push --tags",
+    "command": "git push && git push --tags",
+    "cwd": "$ZED_WORKTREE_ROOT"
+  }
+]
