@@ -236,10 +236,12 @@ export function PostOwnerContextMenuContent({
   exclusive: boolean;
 }) {
   const target = inPWA() ? undefined : "_blank";
-  const { promptEdit, DialogComponent } = useEditPostOwnerDialog();
+  const { promptEdit, DialogComponent: EditConfirmDialog } = useEditPostOwnerDialog();
+  const {confirm, DialogComponent: ConfirmDialog} = useConfirmationDialog()
   return (
     <>
-      <DialogComponent />
+      <EditConfirmDialog />
+      <ConfirmDialog />
       <ContextMenuContent>
         <ContextMenuGroup>
           <Link
@@ -294,7 +296,17 @@ export function PostOwnerContextMenuContent({
                   post: result.post,
                 });
 
-                if (!updated) return; // User canceled
+                // User canceled
+                if (!updated) return;
+
+                const sure = await confirm({
+                  title: "Are you sure?",
+                  description: `Are you sure you want to rename ${updated.updateAll ? `all posts under ${result.postOwner}` : `the post ${result.post}`} to be under ${updated.postOwner}`,
+                  isDestructive: true,
+                });
+
+                // User canceled
+                if (!sure) return;
 
                 // updated.postOwner -> string
                 // updated.updateAll -> boolean
