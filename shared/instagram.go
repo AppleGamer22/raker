@@ -62,7 +62,8 @@ type InstagramItem struct {
 	User struct {
 		Username string `json:"username"`
 	} `json:"user"`
-	Code string `json:"code"`
+	Code      string `json:"code"`
+	MediaType int    `json:"media_type"`
 }
 
 func (item *InstagramItem) URLs() []string {
