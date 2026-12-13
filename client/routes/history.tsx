@@ -23,7 +23,7 @@ import { FilesCarousel } from "@/components/file-display";
 import {
 	EditHistoryCategoriesForm,
 	PlatformIcon,
-	PostOwnerContextMenuContext,
+	PostOwnerContextMenuContent,
 	PostTypeIconLabel,
 	ResultHeader,
 } from "@/components/result";
@@ -872,7 +872,7 @@ export function HistorySearchForm({
 																	{owner}
 																</ComboboxChip>
 															</ContextMenuTrigger>
-															<PostOwnerContextMenuContext
+															<PostOwnerContextMenuContent
 																result={
 																	{
 																		postOwner: owner,
