@@ -2,16 +2,23 @@ import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { scrapeThreads } from "@/buf/raker/v1/raker-RakerServer_connectquery";
-import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
+import {
+	ExtractorFormShell,
+	ExtractorSwitchField,
+	ExtractorTextField,
+	useExtractorForm,
+} from "@/components/extractor-form";
 
 const threadsSearchDefaults = {
 	owner: "",
 	post: "",
+	incognito: false,
 };
 
 const threadsSearchSchema = z.object({
 	owner: z.string().catch(threadsSearchDefaults.owner),
 	post: z.string().catch(threadsSearchDefaults.post),
+	incognito: z.boolean().catch(threadsSearchDefaults.incognito),
 });
 
 export const Route = createFileRoute("/threads")({
@@ -23,11 +30,11 @@ export const Route = createFileRoute("/threads")({
 });
 
 function Threads() {
-	const { owner, post } = Route.useSearch();
+	const { owner, post, incognito } = Route.useSearch();
 	const navigate = Route.useNavigate();
 	const { form, result, setResult, isPending } = useExtractorForm({
 		navigate,
-		search: { owner, post },
+		search: { owner, post, incognito },
 		validators: {
 			onChange: threadsSearchSchema,
 			onSubmit: threadsSearchSchema.extend({
@@ -37,8 +44,8 @@ function Threads() {
 		},
 		mutation: scrapeThreads,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,
-		buildMutationArgs: ({ owner, post }) => ({ owner, post }),
-		buildSearch: ({ owner, post }) => ({ owner, post }),
+		buildMutationArgs: ({ owner, post, incognito }) => ({ owner, post, incognito }),
+		buildSearch: ({ owner, post, incognito }) => ({ owner, post, incognito }),
 	});
 
 	return (
@@ -60,6 +67,9 @@ function Threads() {
 						placeholder="https://www.threads.com/@owner/post/<POST>"
 					/>
 				)}
+			</form.Field>
+			<form.Field name="incognito">
+				{(field) => <ExtractorSwitchField field={field} label="Incognito" />}
 			</form.Field>
 		</ExtractorFormShell>
 	);

@@ -137,7 +137,7 @@ export function Menu({
 										<Link
 											disabled={!isSignedIn}
 											to="/threads"
-											search={{ owner: "", post: "" }}
+											search={{ owner: "", post: "", incognito: false }}
 											onClick={() => onNavigate?.()}
 										/>
 									}

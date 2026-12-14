@@ -129,7 +129,11 @@ export function ResultLink({
       return (
         <Link
           to="/threads"
-          search={{ owner: result.postOwner, post: result.post }}
+          search={{
+            owner: result.postOwner,
+            post: result.post,
+            incognito: result.incognito,
+          }}
           target={target}
         >
           {children}

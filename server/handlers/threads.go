@@ -40,7 +40,8 @@ func (server *RakerServer) ScrapeThreads(ctx context.Context, request *v1.Binary
 		}, nil
 	}
 
-	URLs, username, err := shared.Threads(request.Owner, request.Post)
+	threads := shared.NewInstagram(user.ThreadsSessionID, user.ThreadsUserID)
+	URLs, username, err := threads.Threads(request.Owner, request.Post, request.GetIncognito())
 	if err != nil {
 		log.Error(err)
 		return nil, connect.NewError(connect.CodeInternal, err)

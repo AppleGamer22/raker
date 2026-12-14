@@ -12,7 +12,7 @@ var (
 	threadsRegExpPostJSON = regexp.MustCompile(`<script type="application/json"\s*nonce="\S*"\s*data-content-len="\d*"\s*data-sjs>.*"data":{"media":(.*),"viewer":.*</script>`)
 )
 
-func Threads(owner, post string) ([]string, string, error) {
+func (threads *Instagram) Threads(owner, post string, incognito bool) ([]string, string, error) {
 	htmlURL := fmt.Sprintf("https://www.threads.com/@%s/post/%s", owner, post)
 	htmlRequest, err := http.NewRequest(http.MethodGet, htmlURL, nil)
 	if err != nil {
@@ -20,21 +20,10 @@ func Threads(owner, post string) ([]string, string, error) {
 	}
 
 	htmlRequest.Header.Add("Referer", "https://www.threads.com/")
-	htmlRequest.AddCookie(&http.Cookie{
-		Name:     "sessionid",
-		Value:    "TODO from DB",
-		Domain:   ".threads.com",
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-	})
-	htmlRequest.AddCookie(&http.Cookie{
-		Name:   "ds_user_id",
-		Value:  "TODO from DB",
-		Domain: ".threads.com",
-		Path:   "/",
-		Secure: true,
-	})
+	if !incognito {
+		htmlRequest.AddCookie(&threads.sessionCookie)
+		htmlRequest.AddCookie(&threads.userCookie)
+	}
 
 	client := NewClient([]string{})
 
