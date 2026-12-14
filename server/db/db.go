@@ -99,11 +99,11 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.userGetPasskeysByIDStmt, err = db.PrepareContext(ctx, userGetPasskeysByID); err != nil {
 		return nil, fmt.Errorf("error preparing query UserGetPasskeysByID: %w", err)
 	}
+	if q.userUpdateCredentialsStmt, err = db.PrepareContext(ctx, userUpdateCredentials); err != nil {
+		return nil, fmt.Errorf("error preparing query UserUpdateCredentials: %w", err)
+	}
 	if q.userUpdateHashStmt, err = db.PrepareContext(ctx, userUpdateHash); err != nil {
 		return nil, fmt.Errorf("error preparing query UserUpdateHash: %w", err)
-	}
-	if q.userUpdateInstagramSessionStmt, err = db.PrepareContext(ctx, userUpdateInstagramSession); err != nil {
-		return nil, fmt.Errorf("error preparing query UserUpdateInstagramSession: %w", err)
 	}
 	return &q, nil
 }
@@ -235,14 +235,14 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing userGetPasskeysByIDStmt: %w", cerr)
 		}
 	}
+	if q.userUpdateCredentialsStmt != nil {
+		if cerr := q.userUpdateCredentialsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing userUpdateCredentialsStmt: %w", cerr)
+		}
+	}
 	if q.userUpdateHashStmt != nil {
 		if cerr := q.userUpdateHashStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing userUpdateHashStmt: %w", cerr)
-		}
-	}
-	if q.userUpdateInstagramSessionStmt != nil {
-		if cerr := q.userUpdateInstagramSessionStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing userUpdateInstagramSessionStmt: %w", cerr)
 		}
 	}
 	return err
@@ -309,8 +309,8 @@ type Queries struct {
 	userGetByIDStmt                *sql.Stmt
 	userGetByUsernameStmt          *sql.Stmt
 	userGetPasskeysByIDStmt        *sql.Stmt
+	userUpdateCredentialsStmt      *sql.Stmt
 	userUpdateHashStmt             *sql.Stmt
-	userUpdateInstagramSessionStmt *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -342,7 +342,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		userGetByIDStmt:                q.userGetByIDStmt,
 		userGetByUsernameStmt:          q.userGetByUsernameStmt,
 		userGetPasskeysByIDStmt:        q.userGetPasskeysByIDStmt,
+		userUpdateCredentialsStmt:      q.userUpdateCredentialsStmt,
 		userUpdateHashStmt:             q.userUpdateHashStmt,
-		userUpdateInstagramSessionStmt: q.userUpdateInstagramSessionStmt,
 	}
 }

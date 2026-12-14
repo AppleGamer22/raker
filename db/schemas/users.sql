@@ -14,6 +14,12 @@ ALTER TABLE Users
 	ADD COLUMN tiktok_session_id_guard text NOT NULL DEFAULT '';
 
 ALTER TABLE Users
+	ADD COLUMN threads_session_id text NOT NULL DEFAULT '';
+
+ALTER TABLE Users
+	ADD COLUMN threads_user_id text NOT NULL DEFAULT '';
+
+ALTER TABLE Users
 	ADD COLUMN id uuid NOT NULL UNIQUE DEFAULT gen_random_uuid();
 
 CREATE TABLE Passkeys(

@@ -81,7 +81,7 @@ VALUES (
 	'instagram',
 	$6::text[])
 RETURNING
-	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, id
+	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, id, threads_session_id, threads_user_id
 `
 
 type UserAddParams struct {
@@ -113,6 +113,8 @@ func (q *Queries) UserAdd(ctx context.Context, arg UserAddParams) (User, error) 
 		&i.TiktokSessionID,
 		&i.TiktokSessionIDGuard,
 		&i.ID,
+		&i.ThreadsSessionID,
+		&i.ThreadsUserID,
 	)
 	return i, err
 }
@@ -215,7 +217,7 @@ func (q *Queries) UserCreatePasskey(ctx context.Context, arg UserCreatePasskeyPa
 
 const userGetByID = `-- name: UserGetByID :one
 SELECT
-	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, id
+	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, id, threads_session_id, threads_user_id
 FROM
 	Users
 WHERE
@@ -235,13 +237,15 @@ func (q *Queries) UserGetByID(ctx context.Context, userID uuid.UUID) (User, erro
 		&i.TiktokSessionID,
 		&i.TiktokSessionIDGuard,
 		&i.ID,
+		&i.ThreadsSessionID,
+		&i.ThreadsUserID,
 	)
 	return i, err
 }
 
 const userGetByUsername = `-- name: UserGetByUsername :one
 SELECT
-	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, id
+	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, id, threads_session_id, threads_user_id
 FROM
 	Users
 WHERE
@@ -261,6 +265,8 @@ func (q *Queries) UserGetByUsername(ctx context.Context, username string) (User,
 		&i.TiktokSessionID,
 		&i.TiktokSessionIDGuard,
 		&i.ID,
+		&i.ThreadsSessionID,
+		&i.ThreadsUserID,
 	)
 	return i, err
 }
@@ -308,6 +314,46 @@ func (q *Queries) UserGetPasskeysByID(ctx context.Context, userID uuid.UUID) ([]
 	return items, nil
 }
 
+const userUpdateCredentials = `-- name: UserUpdateCredentials :exec
+UPDATE
+	Users
+SET
+	password_hash = $1::text,
+	instagram_session_id = $2::text,
+	instagram_user_id = $3::text,
+	tiktok_session_id = $4::text,
+	tiktok_session_id_guard = $5::text,
+	threads_session_id = $6::text,
+	threads_user_id = $7::text
+WHERE
+	username = $8::text
+`
+
+type UserUpdateCredentialsParams struct {
+	PasswordHash         string `json:"password_hash"`
+	InstagramSessionID   string `json:"instagram_session_id"`
+	InstagramUserID      string `json:"instagram_user_id"`
+	TiktokSessionID      string `json:"tiktok_session_id"`
+	TiktokSessionIDGuard string `json:"tiktok_session_id_guard"`
+	ThreadsSessionID     string `json:"threads_session_id"`
+	ThreadsUserID        string `json:"threads_user_id"`
+	Username             string `json:"username"`
+}
+
+func (q *Queries) UserUpdateCredentials(ctx context.Context, arg UserUpdateCredentialsParams) error {
+	_, err := q.exec(ctx, q.userUpdateCredentialsStmt, userUpdateCredentials,
+		arg.PasswordHash,
+		arg.InstagramSessionID,
+		arg.InstagramUserID,
+		arg.TiktokSessionID,
+		arg.TiktokSessionIDGuard,
+		arg.ThreadsSessionID,
+		arg.ThreadsUserID,
+		arg.Username,
+	)
+	return err
+}
+
 const userUpdateHash = `-- name: UserUpdateHash :exec
 UPDATE
 	Users
@@ -324,33 +370,5 @@ type UserUpdateHashParams struct {
 
 func (q *Queries) UserUpdateHash(ctx context.Context, arg UserUpdateHashParams) error {
 	_, err := q.exec(ctx, q.userUpdateHashStmt, userUpdateHash, arg.PasswordHash, arg.Username)
-	return err
-}
-
-const userUpdateInstagramSession = `-- name: UserUpdateInstagramSession :exec
-UPDATE
-	Users
-SET
-	instagram_session_id = $1::text,
-	instagram_user_id = $2::text,
-	password_hash = $3::text
-WHERE
-	username = $4::text
-`
-
-type UserUpdateInstagramSessionParams struct {
-	InstagramSessionID string `json:"instagram_session_id"`
-	InstagramUserID    string `json:"instagram_user_id"`
-	PasswordHash       string `json:"password_hash"`
-	Username           string `json:"username"`
-}
-
-func (q *Queries) UserUpdateInstagramSession(ctx context.Context, arg UserUpdateInstagramSessionParams) error {
-	_, err := q.exec(ctx, q.userUpdateInstagramSessionStmt, userUpdateInstagramSession,
-		arg.InstagramSessionID,
-		arg.InstagramUserID,
-		arg.PasswordHash,
-		arg.Username,
-	)
 	return err
 }

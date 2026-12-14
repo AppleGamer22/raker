@@ -48,8 +48,12 @@ message EditCategoryRequest {
 
 message EditUserCredentialsRequest {
   optional string password = 1;
-  optional string session_id = 2;
-  optional string user_id = 3;
+  optional string instagram_session_id = 2;
+  optional string instagram_user_id = 3;
+  optional string threads_session_id = 4;
+  optional string threads_user_id = 5;
+  optional string tiktok_session_id = 6;
+  optional string tiktok_session_id_guard = 7;
 }
 
 message UnaryScrapeRequest {

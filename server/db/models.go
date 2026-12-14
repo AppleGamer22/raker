@@ -167,4 +167,6 @@ type User struct {
 	TiktokSessionID      string      `json:"tiktok_session_id"`
 	TiktokSessionIDGuard string      `json:"tiktok_session_id_guard"`
 	ID                   uuid.UUID   `json:"id"`
+	ThreadsSessionID     string      `json:"threads_session_id"`
+	ThreadsUserID        string      `json:"threads_user_id"`
 }

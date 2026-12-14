@@ -18,13 +18,17 @@ VALUES (
 RETURNING
 	*;
 
--- name: UserUpdateInstagramSession :exec
+-- name: UserUpdateCredentials :exec
 UPDATE
 	Users
 SET
+	password_hash = sqlc.arg(password_hash)::text,
 	instagram_session_id = sqlc.arg(instagram_session_id)::text,
 	instagram_user_id = sqlc.arg(instagram_user_id)::text,
-	password_hash = sqlc.arg(password_hash)::text
+	tiktok_session_id = sqlc.arg(tiktok_session_id)::text,
+	tiktok_session_id_guard = sqlc.arg(tiktok_session_id_guard)::text,
+	threads_session_id = sqlc.arg(threads_session_id)::text,
+	threads_user_id = sqlc.arg(threads_user_id)::text
 WHERE
 	username = sqlc.arg(username)::text;
 

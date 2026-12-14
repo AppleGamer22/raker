@@ -303,12 +303,16 @@ func (x *EditCategoryRequest) GetNewCategory() string {
 }
 
 type EditUserCredentialsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Password      *string                `protobuf:"bytes,1,opt,name=password,proto3,oneof" json:"password,omitempty"`
-	SessionId     *string                `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3,oneof" json:"session_id,omitempty"`
-	UserId        *string                `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3,oneof" json:"user_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Password             *string                `protobuf:"bytes,1,opt,name=password,proto3,oneof" json:"password,omitempty"`
+	InstagramSessionId   *string                `protobuf:"bytes,2,opt,name=instagram_session_id,json=instagramSessionId,proto3,oneof" json:"instagram_session_id,omitempty"`
+	InstagramUserId      *string                `protobuf:"bytes,3,opt,name=instagram_user_id,json=instagramUserId,proto3,oneof" json:"instagram_user_id,omitempty"`
+	ThreadsSessionId     *string                `protobuf:"bytes,4,opt,name=threads_session_id,json=threadsSessionId,proto3,oneof" json:"threads_session_id,omitempty"`
+	ThreadsUserId        *string                `protobuf:"bytes,5,opt,name=threads_user_id,json=threadsUserId,proto3,oneof" json:"threads_user_id,omitempty"`
+	TiktokSessionId      *string                `protobuf:"bytes,6,opt,name=tiktok_session_id,json=tiktokSessionId,proto3,oneof" json:"tiktok_session_id,omitempty"`
+	TiktokSessionIdGuard *string                `protobuf:"bytes,7,opt,name=tiktok_session_id_guard,json=tiktokSessionIdGuard,proto3,oneof" json:"tiktok_session_id_guard,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *EditUserCredentialsRequest) Reset() {
@@ -348,16 +352,44 @@ func (x *EditUserCredentialsRequest) GetPassword() string {
 	return ""
 }
 
-func (x *EditUserCredentialsRequest) GetSessionId() string {
-	if x != nil && x.SessionId != nil {
-		return *x.SessionId
+func (x *EditUserCredentialsRequest) GetInstagramSessionId() string {
+	if x != nil && x.InstagramSessionId != nil {
+		return *x.InstagramSessionId
 	}
 	return ""
 }
 
-func (x *EditUserCredentialsRequest) GetUserId() string {
-	if x != nil && x.UserId != nil {
-		return *x.UserId
+func (x *EditUserCredentialsRequest) GetInstagramUserId() string {
+	if x != nil && x.InstagramUserId != nil {
+		return *x.InstagramUserId
+	}
+	return ""
+}
+
+func (x *EditUserCredentialsRequest) GetThreadsSessionId() string {
+	if x != nil && x.ThreadsSessionId != nil {
+		return *x.ThreadsSessionId
+	}
+	return ""
+}
+
+func (x *EditUserCredentialsRequest) GetThreadsUserId() string {
+	if x != nil && x.ThreadsUserId != nil {
+		return *x.ThreadsUserId
+	}
+	return ""
+}
+
+func (x *EditUserCredentialsRequest) GetTiktokSessionId() string {
+	if x != nil && x.TiktokSessionId != nil {
+		return *x.TiktokSessionId
+	}
+	return ""
+}
+
+func (x *EditUserCredentialsRequest) GetTiktokSessionIdGuard() string {
+	if x != nil && x.TiktokSessionIdGuard != nil {
+		return *x.TiktokSessionIdGuard
 	}
 	return ""
 }
@@ -1337,16 +1369,22 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"categories\"[\n" +
 	"\x13EditCategoryRequest\x12!\n" +
 	"\fold_category\x18\x01 \x01(\tR\voldCategory\x12!\n" +
-	"\fnew_category\x18\x02 \x01(\tR\vnewCategory\"\xa7\x01\n" +
+	"\fnew_category\x18\x02 \x01(\tR\vnewCategory\"\x8b\x04\n" +
 	"\x1aEditUserCredentialsRequest\x12\x1f\n" +
-	"\bpassword\x18\x01 \x01(\tH\x00R\bpassword\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"session_id\x18\x02 \x01(\tH\x01R\tsessionId\x88\x01\x01\x12\x1c\n" +
-	"\auser_id\x18\x03 \x01(\tH\x02R\x06userId\x88\x01\x01B\v\n" +
-	"\t_passwordB\r\n" +
-	"\v_session_idB\n" +
-	"\n" +
-	"\b_user_id\"Y\n" +
+	"\bpassword\x18\x01 \x01(\tH\x00R\bpassword\x88\x01\x01\x125\n" +
+	"\x14instagram_session_id\x18\x02 \x01(\tH\x01R\x12instagramSessionId\x88\x01\x01\x12/\n" +
+	"\x11instagram_user_id\x18\x03 \x01(\tH\x02R\x0finstagramUserId\x88\x01\x01\x121\n" +
+	"\x12threads_session_id\x18\x04 \x01(\tH\x03R\x10threadsSessionId\x88\x01\x01\x12+\n" +
+	"\x0fthreads_user_id\x18\x05 \x01(\tH\x04R\rthreadsUserId\x88\x01\x01\x12/\n" +
+	"\x11tiktok_session_id\x18\x06 \x01(\tH\x05R\x0ftiktokSessionId\x88\x01\x01\x12:\n" +
+	"\x17tiktok_session_id_guard\x18\a \x01(\tH\x06R\x14tiktokSessionIdGuard\x88\x01\x01B\v\n" +
+	"\t_passwordB\x17\n" +
+	"\x15_instagram_session_idB\x14\n" +
+	"\x12_instagram_user_idB\x15\n" +
+	"\x13_threads_session_idB\x12\n" +
+	"\x10_threads_user_idB\x14\n" +
+	"\x12_tiktok_session_idB\x1a\n" +
+	"\x18_tiktok_session_id_guard\"Y\n" +
 	"\x12UnaryScrapeRequest\x12\x12\n" +
 	"\x04post\x18\x01 \x01(\tR\x04post\x12!\n" +
 	"\tincognito\x18\x02 \x01(\bH\x00R\tincognito\x88\x01\x01B\f\n" +

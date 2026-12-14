@@ -375,8 +375,12 @@ function SignedOut() {
 function UpdateForm() {
 	const editUserCredentialsMutation = useMutation(editUserCredentials);
 	const [password, setPassword] = useState("");
-	const [sessionID, setSessionID] = useState("");
-	const [userID, setUserID] = useState("");
+	const [instagramSessionID, setInstagramSessionID] = useState("");
+	const [instagramUserID, setInstagramUserID] = useState("");
+	const [threadsSessionID, setThreadsSessionID] = useState("");
+	const [threadsUserID, setThreadsUserID] = useState("");
+	const [tiktokSessionID, setTiktokSessionID] = useState("");
+	const [tiktokSessionIDGuard, setTiktokSessionIDGuard] = useState("");
 
 	return (
 		<form
@@ -398,19 +402,51 @@ function UpdateForm() {
 							/>
 						</Field>
 						<Field>
-							<FieldLabel>session ID</FieldLabel>
+							<FieldLabel>Instagram session ID</FieldLabel>
 							<Input
-								placeholder="session ID cookie value"
-								value={sessionID}
-								onChange={(e) => setSessionID(e.target.value)}
+								placeholder="Instagram session ID cookie value"
+								value={instagramSessionID}
+								onChange={(e) => setInstagramSessionID(e.target.value)}
 							/>
 						</Field>
 						<Field>
-							<FieldLabel>user ID</FieldLabel>
+							<FieldLabel>Instagram user ID</FieldLabel>
 							<Input
-								placeholder="user ID cookie value"
-								value={userID}
-								onChange={(e) => setUserID(e.target.value)}
+								placeholder="Instagram user ID cookie value"
+								value={instagramUserID}
+								onChange={(e) => setInstagramUserID(e.target.value)}
+							/>
+						</Field>
+						<Field>
+							<FieldLabel>Threads session ID</FieldLabel>
+							<Input
+								placeholder="Threads session ID cookie value"
+								value={threadsSessionID}
+								onChange={(e) => setThreadsSessionID(e.target.value)}
+							/>
+						</Field>
+						<Field>
+							<FieldLabel>Threads user ID</FieldLabel>
+							<Input
+								placeholder="Threads user ID cookie value"
+								value={threadsUserID}
+								onChange={(e) => setThreadsUserID(e.target.value)}
+							/>
+						</Field>
+						<Field>
+							<FieldLabel>TikTok session ID</FieldLabel>
+							<Input
+								placeholder="TikTok session ID cookie value"
+								value={tiktokSessionID}
+								onChange={(e) => setTiktokSessionID(e.target.value)}
+							/>
+						</Field>
+						<Field>
+							<FieldLabel>TikTok session ID guard</FieldLabel>
+							<Input
+								placeholder="TikTok session ID guard cookie value"
+								value={tiktokSessionIDGuard}
+								onChange={(e) => setTiktokSessionIDGuard(e.target.value)}
 							/>
 						</Field>
 						<Field orientation="horizontal">
@@ -420,12 +456,20 @@ function UpdateForm() {
 									try {
 										await editUserCredentialsMutation.mutateAsync({
 											password,
-											sessionId: sessionID,
-											userId: userID,
+											instagramSessionId: instagramSessionID,
+											instagramUserId: instagramUserID,
+											threadsSessionId: threadsSessionID,
+											threadsUserId: threadsUserID,
+											tiktokSessionId: tiktokSessionID,
+											tiktokSessionIdGuard: tiktokSessionIDGuard,
 										});
 										setPassword("");
-										setSessionID("");
-										setUserID("");
+										setInstagramSessionID("");
+										setInstagramUserID("");
+										setThreadsSessionID("");
+										setThreadsUserID("");
+										setTiktokSessionID("");
+										setTiktokSessionIDGuard("");
 										Toaster.success("Updated credentials");
 									} catch (err) {
 										Toaster.error(err as Error);

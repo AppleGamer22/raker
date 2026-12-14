@@ -193,9 +193,10 @@ func (server *RakerServer) EditUserCredentials(ctx context.Context, request *v1.
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not authenticated"))
 	}
+
 	passwordHash := user.PasswordHash
-	shouldUpdateHash := request.Password != nil && len(*request.Password) > 0
-	if shouldUpdateHash {
+	shouldUpdate := request.Password != nil && len(*request.Password) > 0
+	if shouldUpdate {
 		hashed, err := authenticator.Hash(*request.Password)
 		if err != nil {
 			log.Error(err)
@@ -204,26 +205,41 @@ func (server *RakerServer) EditUserCredentials(ctx context.Context, request *v1.
 		passwordHash = hashed
 	}
 
-	fmt.Printf("%+v\n", request)
+	instagramSessionID := user.InstagramSessionID
+	instagramUserID := user.InstagramUserID
+	threadsSessionID := user.ThreadsSessionID
+	threadsUserID := user.ThreadsUserID
+	tiktokSessionID := user.TiktokSessionID
+	tiktokSessionIDGuard := user.TiktokSessionIDGuard
 
-	sessionID := user.InstagramSessionID
-	shouldUpdateSessionID := request.SessionId != nil && len(*request.SessionId) > 0
-	if shouldUpdateSessionID {
-		sessionID = *request.SessionId
+	updates := []struct {
+		target   *string
+		incoming *string
+	}{
+		{&instagramSessionID, request.InstagramSessionId},
+		{&instagramUserID, request.InstagramUserId},
+		{&threadsSessionID, request.ThreadsSessionId},
+		{&threadsUserID, request.ThreadsUserId},
+		{&tiktokSessionID, request.TiktokSessionId},
+		{&tiktokSessionIDGuard, request.TiktokSessionIdGuard},
+	}
+	for _, u := range updates {
+		if u.incoming != nil && len(*u.incoming) > 0 {
+			*u.target = *u.incoming
+			shouldUpdate = true
+		}
 	}
 
-	userID := user.InstagramUserID
-	shouldUpdateUserID := request.UserId != nil && len(*request.UserId) > 0
-	if shouldUpdateUserID {
-		userID = *request.UserId
-	}
-
-	if shouldUpdateHash || shouldUpdateSessionID || shouldUpdateUserID {
-		err := server.DBClient.UserUpdateInstagramSession(ctx, db.UserUpdateInstagramSessionParams{
-			Username:           user.Username,
-			PasswordHash:       passwordHash,
-			InstagramSessionID: sessionID,
-			InstagramUserID:    userID,
+	if shouldUpdate {
+		err := server.DBClient.UserUpdateCredentials(ctx, db.UserUpdateCredentialsParams{
+			Username:             user.Username,
+			PasswordHash:         passwordHash,
+			InstagramSessionID:   instagramSessionID,
+			InstagramUserID:      instagramUserID,
+			TiktokSessionID:      tiktokSessionID,
+			TiktokSessionIDGuard: tiktokSessionIDGuard,
+			ThreadsSessionID:     threadsSessionID,
+			ThreadsUserID:        threadsUserID,
 		})
 		if err != nil {
 			log.Error(err)

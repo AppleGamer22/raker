@@ -38,8 +38,8 @@ type Querier interface {
 	UserGetByID(ctx context.Context, userID uuid.UUID) (User, error)
 	UserGetByUsername(ctx context.Context, username string) (User, error)
 	UserGetPasskeysByID(ctx context.Context, userID uuid.UUID) ([]Passkey, error)
+	UserUpdateCredentials(ctx context.Context, arg UserUpdateCredentialsParams) error
 	UserUpdateHash(ctx context.Context, arg UserUpdateHashParams) error
-	UserUpdateInstagramSession(ctx context.Context, arg UserUpdateInstagramSessionParams) error
 }
 
 var _ Querier = (*Queries)(nil)
