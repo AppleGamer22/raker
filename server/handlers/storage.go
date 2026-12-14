@@ -185,12 +185,14 @@ func (handler *storageHandler) Save(user db.User, media db.PostType, owner, file
 
 	response, err := client.Do(request)
 	if err != nil {
+		log.Error(err)
 		return err
 	}
 	defer response.Body.Close()
 
 	statusClass := response.StatusCode / 100
 	if statusClass == 4 || statusClass == 5 {
+		log.Errorf("response of %d instead of media", response.StatusCode)
 		return fmt.Errorf("response of %d instead of media", response.StatusCode)
 	}
 
@@ -201,11 +203,13 @@ func (handler *storageHandler) Save(user db.User, media db.PostType, owner, file
 
 	file, err := os.Create(mediaPath)
 	if err != nil {
+		log.Error(err)
 		return err
 	}
 	defer file.Close()
 
 	if _, err := io.Copy(file, response.Body); err != nil {
+		log.Error(err)
 		return err
 	}
 
