@@ -150,7 +150,9 @@ func (handler *storageHandler) Save(user db.User, media db.PostType, owner, file
 
 	_, err := os.Stat(mediaPath)
 	if err == nil {
-		return fmt.Errorf("file %s already exists", filePath)
+		// return fmt.Errorf("file %s already exists", filePath)
+		log.Debugf("file %s already exists", filePath)
+		return nil
 	}
 
 	directoryName := path.Dir(mediaPath)
