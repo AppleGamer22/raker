@@ -41,10 +41,18 @@ type RakerServer struct {
 	Configuration
 	DBConnection         *sql.DB
 	DBClient             *db.Queries
+	storageHandler       *storageHandler
 	Authenticator        authenticator.Authenticator
 	WebAuthn             *webauthn.WebAuthn
 	WebAuthnSessionStore *authenticator.WebAuthnSessionStore
 	HTTPServer           http.Server
+}
+
+func (server *RakerServer) storage() *storageHandler {
+	if server.storageHandler != nil {
+		return server.storageHandler
+	}
+	return &StorageHandler
 }
 
 // type rakerServerHandlerAdapter struct {

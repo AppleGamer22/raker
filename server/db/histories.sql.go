@@ -13,6 +13,59 @@ import (
 	"github.com/lib/pq"
 )
 
+const historiesByOwner = `-- name: HistoriesByOwner :many
+SELECT
+	username, post_type, post_owner, post, post_date, files, categories, incognito, coordinates
+FROM
+	Histories
+WHERE
+	post_type = $1::post_type
+	AND post_owner = $2::text
+	AND username = $3::text
+ORDER BY
+	post_date ASC,
+	post ASC
+`
+
+type HistoriesByOwnerParams struct {
+	PostType  PostType `json:"post_type"`
+	PostOwner string   `json:"post_owner"`
+	Username  string   `json:"username"`
+}
+
+func (q *Queries) HistoriesByOwner(ctx context.Context, arg HistoriesByOwnerParams) ([]History, error) {
+	rows, err := q.query(ctx, q.historiesByOwnerStmt, historiesByOwner, arg.PostType, arg.PostOwner, arg.Username)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []History
+	for rows.Next() {
+		var i History
+		if err := rows.Scan(
+			&i.Username,
+			&i.PostType,
+			&i.PostOwner,
+			&i.Post,
+			&i.PostDate,
+			pq.Array(&i.Files),
+			pq.Array(&i.Categories),
+			&i.Incognito,
+			&i.Coordinates,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const historiesCategoryRename = `-- name: HistoriesCategoryRename :exec
 UPDATE
 	Histories
@@ -247,6 +300,30 @@ func (q *Queries) HistoryCountByFile(ctx context.Context, arg HistoryCountByFile
 		arg.File,
 		arg.Username,
 	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const historyCountByOwner = `-- name: HistoryCountByOwner :one
+SELECT
+	count(*)
+FROM
+	Histories
+WHERE
+	post_type = $1::post_type
+	AND post_owner = $2::text
+	AND username = $3::text
+`
+
+type HistoryCountByOwnerParams struct {
+	PostType  PostType `json:"post_type"`
+	PostOwner string   `json:"post_owner"`
+	Username  string   `json:"username"`
+}
+
+func (q *Queries) HistoryCountByOwner(ctx context.Context, arg HistoryCountByOwnerParams) (int64, error) {
+	row := q.queryRow(ctx, q.historyCountByOwnerStmt, historyCountByOwner, arg.PostType, arg.PostOwner, arg.Username)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -638,6 +715,51 @@ func (q *Queries) HistoryUpdateOwner(ctx context.Context, arg HistoryUpdateOwner
 		arg.Username,
 	)
 	return err
+}
+
+const historyUpdatePostOwner = `-- name: HistoryUpdatePostOwner :one
+UPDATE
+	Histories
+SET
+	post_owner = $1::text
+WHERE
+	post_type = $2::post_type
+	AND post_owner = $3::text
+	AND post = $4::text
+	AND username = $5::text
+RETURNING
+	username, post_type, post_owner, post, post_date, files, categories, incognito, coordinates
+`
+
+type HistoryUpdatePostOwnerParams struct {
+	NewOwner string   `json:"new_owner"`
+	PostType PostType `json:"post_type"`
+	OldOwner string   `json:"old_owner"`
+	Post     string   `json:"post"`
+	Username string   `json:"username"`
+}
+
+func (q *Queries) HistoryUpdatePostOwner(ctx context.Context, arg HistoryUpdatePostOwnerParams) (History, error) {
+	row := q.queryRow(ctx, q.historyUpdatePostOwnerStmt, historyUpdatePostOwner,
+		arg.NewOwner,
+		arg.PostType,
+		arg.OldOwner,
+		arg.Post,
+		arg.Username,
+	)
+	var i History
+	err := row.Scan(
+		&i.Username,
+		&i.PostType,
+		&i.PostOwner,
+		&i.Post,
+		&i.PostDate,
+		pq.Array(&i.Files),
+		pq.Array(&i.Categories),
+		&i.Incognito,
+		&i.Coordinates,
+	)
+	return i, err
 }
 
 const updateHistoryDuplicateFile = `-- name: UpdateHistoryDuplicateFile :one

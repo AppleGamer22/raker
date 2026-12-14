@@ -93,6 +93,14 @@ message UpdateCategoriesRequest {
   repeated string categories = 4;
 }
 
+message RenamePostOwnerRequest {
+  PostType type = 1;
+  string old_owner = 2;
+  string new_owner = 3;
+  optional string post = 4;
+  bool update_all = 5;
+}
+
 message HistoryOwnersRequest {
   bool only_with_coordinates = 1;
   bool exclusive = 2;
@@ -180,6 +188,8 @@ service RakerServer {
   rpc RemoveFiles(RemoveFilesRequest) returns (ScrapeResponse);
 
   rpc UpdateCategories(UpdateCategoriesRequest) returns (google.protobuf.Empty);
+
+  rpc RenamePostOwner(RenamePostOwnerRequest) returns (google.protobuf.Empty);
 
   rpc SearchHistory(HistoryRequest) returns (HistoryResponse);
   rpc SearchHistoryOwners(HistoryOwnersRequest) returns (HistoryOwnersResponse);

@@ -1,0 +1,534 @@
+package handlers
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	v1 "github.com/AppleGamer22/raker/server/buf/proto/raker/v1"
+	"github.com/AppleGamer22/raker/server/db"
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/lib/pq"
+	"github.com/stretchr/testify/assert"
+)
+
+var historyColumns = []string{
+	"username",
+	"post_type",
+	"post_owner",
+	"post",
+	"post_date",
+	"files",
+	"categories",
+	"incognito",
+	"coordinates",
+}
+
+func addHistoryRow(rows *sqlmock.Rows, h db.History) *sqlmock.Rows {
+	filesVal, _ := pq.Array(h.Files).Value()
+	catsVal, _ := pq.Array(h.Categories).Value()
+	return rows.AddRow(
+		h.Username,
+		string(h.PostType),
+		h.PostOwner,
+		h.Post,
+		h.PostDate,
+		filesVal,
+		catsVal,
+		h.Incognito,
+		nil,
+	)
+}
+
+func newHistoryRows(items ...db.History) *sqlmock.Rows {
+	rows := sqlmock.NewRows(historyColumns)
+	for _, item := range items {
+		addHistoryRow(rows, item)
+	}
+	return rows
+}
+
+func writeTestFile(t *testing.T, root, username string, postType db.PostType, owner, fileName, content string) {
+	t.Helper()
+	fullPath := filepath.Join(root, username, string(postType), owner, fileName)
+	if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", fullPath, err)
+	}
+	if err := os.WriteFile(fullPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", fullPath, err)
+	}
+}
+
+func fileExists(root, username string, postType db.PostType, owner, fileName string) bool {
+	_, err := os.Stat(filepath.Join(root, username, string(postType), owner, fileName))
+	return err == nil
+}
+
+func dirExists(root, username string, postType db.PostType, owner string) bool {
+	info, err := os.Stat(filepath.Join(root, username, string(postType), owner))
+	return err == nil && info.IsDir()
+}
+
+func strPtrOpt(s string) *string {
+	return &s
+}
+
+func newMockServer(t *testing.T, root string) (*RakerServer, sqlmock.Sqlmock, func()) {
+	t.Helper()
+	sqlDB, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock.New: %v", err)
+	}
+	server := &RakerServer{
+		DBConnection:   sqlDB,
+		DBClient:       db.New(sqlDB),
+		storageHandler: &storageHandler{root: root},
+	}
+	return server, mock, func() { _ = sqlDB.Close() }
+}
+
+func TestRenamePostOwner(t *testing.T) {
+	baseUser := db.User{Username: "alice"}
+	baseTime := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+
+	t.Run("Unauthenticated", func(t *testing.T) {
+		server := &RakerServer{}
+		_, err := server.RenamePostOwner(context.Background(), &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_Instagram,
+			OldOwner:  "old_user",
+			NewOwner:  "new_user",
+			UpdateAll: true,
+		})
+		if assert.Error(t, err) {
+			assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+		}
+	})
+
+	t.Run("ValidationErrors", func(t *testing.T) {
+		server := &RakerServer{}
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
+
+		cases := []*v1.RenamePostOwnerRequest{
+			{Type: v1.PostType(999), OldOwner: "a", NewOwner: "b", UpdateAll: true},
+			{Type: v1.PostType_Instagram, OldOwner: "", NewOwner: "b", UpdateAll: true},
+			{Type: v1.PostType_Instagram, OldOwner: "a", NewOwner: "   ", UpdateAll: true},
+			{Type: v1.PostType_Instagram, OldOwner: "../a", NewOwner: "b", UpdateAll: true},
+			{Type: v1.PostType_Instagram, OldOwner: "a", NewOwner: "b/c", UpdateAll: true},
+			{Type: v1.PostType_Instagram, OldOwner: "a", NewOwner: "..", UpdateAll: true},
+			{Type: v1.PostType_Instagram, OldOwner: "a", NewOwner: "b", UpdateAll: false},
+		}
+
+		for _, req := range cases {
+			_, err := server.RenamePostOwner(ctx, req)
+			if assert.Error(t, err) {
+				assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+			}
+		}
+	})
+
+	t.Run("NoOpWhenOwnerUnchanged", func(t *testing.T) {
+		server, mock, cleanup := newMockServer(t, t.TempDir())
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
+
+		_, err := server.RenamePostOwner(ctx, &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_Instagram,
+			OldOwner:  "same_owner",
+			NewOwner:  "same_owner",
+			UpdateAll: true,
+		})
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("UpdateAllNewOwnerRenamesFolder", func(t *testing.T) {
+		root := t.TempDir()
+		server, mock, cleanup := newMockServer(t, root)
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
+
+		p1 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeInstagram,
+			PostOwner: "old_owner",
+			Post:      "p1",
+			PostDate:  baseTime,
+			Files:     []string{"p1_1.jpg", "p1_2.jpg"},
+		}
+		p2 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeInstagram,
+			PostOwner: "old_owner",
+			Post:      "p2",
+			PostDate:  baseTime.Add(time.Hour),
+			Files:     []string{"p2_1.jpg"},
+		}
+
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "old_owner", "p1_1.jpg", "data1")
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "old_owner", "p1_2.jpg", "data2")
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "old_owner", "p2_1.jpg", "data3")
+
+		mock.ExpectQuery("-- name: HistoriesByOwner").
+			WithArgs("instagram", "old_owner", "alice").
+			WillReturnRows(newHistoryRows(p1, p2))
+		mock.ExpectQuery("-- name: HistoryCountByOwner").
+			WithArgs("instagram", "new_owner", "alice").
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(0)))
+
+		mock.ExpectBegin()
+		mock.ExpectExec("-- name: HistoryUpdateOwner").
+			WithArgs("new_owner", "instagram", "old_owner", "alice").
+			WillReturnResult(sqlmock.NewResult(0, 2))
+		mock.ExpectCommit()
+
+		_, err := server.RenamePostOwner(ctx, &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_Instagram,
+			OldOwner:  "old_owner",
+			NewOwner:  "new_owner",
+			UpdateAll: true,
+		})
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+
+		assert.False(t, dirExists(root, "alice", db.PostTypeInstagram, "old_owner"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeInstagram, "new_owner", "p1_1.jpg"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeInstagram, "new_owner", "p1_2.jpg"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeInstagram, "new_owner", "p2_1.jpg"))
+	})
+
+	t.Run("UpdateAllNewOwnerCommitFailureRollsBackFolderRename", func(t *testing.T) {
+		root := t.TempDir()
+		server, mock, cleanup := newMockServer(t, root)
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
+
+		p1 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeInstagram,
+			PostOwner: "old_owner",
+			Post:      "p1",
+			PostDate:  baseTime,
+			Files:     []string{"p1_1.jpg"},
+		}
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "old_owner", "p1_1.jpg", "data1")
+
+		mock.ExpectQuery("-- name: HistoriesByOwner").
+			WithArgs("instagram", "old_owner", "alice").
+			WillReturnRows(newHistoryRows(p1))
+		mock.ExpectQuery("-- name: HistoryCountByOwner").
+			WithArgs("instagram", "new_owner", "alice").
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(0)))
+
+		mock.ExpectBegin()
+		mock.ExpectExec("-- name: HistoryUpdateOwner").
+			WithArgs("new_owner", "instagram", "old_owner", "alice").
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit().WillReturnError(errors.New("commit failed"))
+
+		_, err := server.RenamePostOwner(ctx, &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_Instagram,
+			OldOwner:  "old_owner",
+			NewOwner:  "new_owner",
+			UpdateAll: true,
+		})
+		if assert.Error(t, err) {
+			assert.Equal(t, connect.CodeInternal, connect.CodeOf(err))
+		}
+		assert.NoError(t, mock.ExpectationsWereMet())
+
+		assert.True(t, fileExists(root, "alice", db.PostTypeInstagram, "old_owner", "p1_1.jpg"))
+		assert.False(t, dirExists(root, "alice", db.PostTypeInstagram, "new_owner"))
+	})
+
+	t.Run("UpdateAllExistingOwnerProgressivelyMovesPerRow", func(t *testing.T) {
+		root := t.TempDir()
+		server, mock, cleanup := newMockServer(t, root)
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
+
+		p1 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeThreads,
+			PostOwner: "old_owner",
+			Post:      "p1",
+			PostDate:  baseTime,
+			Files:     []string{"p1_1.jpg", "p1_2.jpg"},
+		}
+		p2 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeThreads,
+			PostOwner: "old_owner",
+			Post:      "p2",
+			PostDate:  baseTime.Add(time.Hour),
+			Files:     []string{"p2_1.jpg"},
+		}
+
+		writeTestFile(t, root, "alice", db.PostTypeThreads, "old_owner", "p1_1.jpg", "data1")
+		writeTestFile(t, root, "alice", db.PostTypeThreads, "old_owner", "p1_2.jpg", "data2")
+		writeTestFile(t, root, "alice", db.PostTypeThreads, "old_owner", "p2_1.jpg", "data3")
+		writeTestFile(t, root, "alice", db.PostTypeThreads, "existing_owner", "p0_1.jpg", "existing")
+
+		mock.ExpectQuery("-- name: HistoriesByOwner").
+			WithArgs("threads", "old_owner", "alice").
+			WillReturnRows(newHistoryRows(p1, p2))
+		mock.ExpectQuery("-- name: HistoryCountByOwner").
+			WithArgs("threads", "existing_owner", "alice").
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(1)))
+
+		p1Updated := p1
+		p1Updated.PostOwner = "existing_owner"
+		mock.ExpectBegin()
+		mock.ExpectQuery("-- name: HistoryUpdatePostOwner").
+			WithArgs("existing_owner", "threads", "old_owner", "p1", "alice").
+			WillReturnRows(newHistoryRows(p1Updated))
+		mock.ExpectCommit()
+
+		p2Updated := p2
+		p2Updated.PostOwner = "existing_owner"
+		mock.ExpectBegin()
+		mock.ExpectQuery("-- name: HistoryUpdatePostOwner").
+			WithArgs("existing_owner", "threads", "old_owner", "p2", "alice").
+			WillReturnRows(newHistoryRows(p2Updated))
+		mock.ExpectCommit()
+
+		_, err := server.RenamePostOwner(ctx, &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_Threads,
+			OldOwner:  "old_owner",
+			NewOwner:  "existing_owner",
+			UpdateAll: true,
+		})
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+
+		assert.False(t, dirExists(root, "alice", db.PostTypeThreads, "old_owner"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeThreads, "existing_owner", "p0_1.jpg"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeThreads, "existing_owner", "p1_1.jpg"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeThreads, "existing_owner", "p1_2.jpg"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeThreads, "existing_owner", "p2_1.jpg"))
+	})
+
+	t.Run("UpdateAllExistingOwnerPartialFailureCouplesEachRowAndRollsBackFailedRow", func(t *testing.T) {
+		root := t.TempDir()
+		server, mock, cleanup := newMockServer(t, root)
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
+
+		p1 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeInstagram,
+			PostOwner: "old_owner",
+			Post:      "p1",
+			PostDate:  baseTime,
+			Files:     []string{"p1.jpg"},
+		}
+		p2 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeInstagram,
+			PostOwner: "old_owner",
+			Post:      "p2",
+			PostDate:  baseTime.Add(time.Hour),
+			Files:     []string{"p2_ok.jpg", "conflict.jpg"},
+		}
+		p3 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeInstagram,
+			PostOwner: "old_owner",
+			Post:      "p3",
+			PostDate:  baseTime.Add(2 * time.Hour),
+			Files:     []string{"p3.jpg"},
+		}
+
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "old_owner", "p1.jpg", "p1-data")
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "old_owner", "p2_ok.jpg", "p2-ok-data")
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "old_owner", "conflict.jpg", "old-conflict")
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "old_owner", "p3.jpg", "p3-data")
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "existing_owner", "conflict.jpg", "existing-conflict")
+
+		mock.ExpectQuery("-- name: HistoriesByOwner").
+			WithArgs("instagram", "old_owner", "alice").
+			WillReturnRows(newHistoryRows(p1, p2, p3))
+		mock.ExpectQuery("-- name: HistoryCountByOwner").
+			WithArgs("instagram", "existing_owner", "alice").
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(1)))
+
+		// p1 succeeds and commits.
+		p1Updated := p1
+		p1Updated.PostOwner = "existing_owner"
+		mock.ExpectBegin()
+		mock.ExpectQuery("-- name: HistoryUpdatePostOwner").
+			WithArgs("existing_owner", "instagram", "old_owner", "p1", "alice").
+			WillReturnRows(newHistoryRows(p1Updated))
+		mock.ExpectCommit()
+
+		// p2 updates inside tx, hits conflict.jpg on disk, and rolls back (p3 is never queried/updated).
+		p2Updated := p2
+		p2Updated.PostOwner = "existing_owner"
+		mock.ExpectBegin()
+		mock.ExpectQuery("-- name: HistoryUpdatePostOwner").
+			WithArgs("existing_owner", "instagram", "old_owner", "p2", "alice").
+			WillReturnRows(newHistoryRows(p2Updated))
+		mock.ExpectRollback()
+
+		_, err := server.RenamePostOwner(ctx, &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_Instagram,
+			OldOwner:  "old_owner",
+			NewOwner:  "existing_owner",
+			UpdateAll: true,
+		})
+		if assert.Error(t, err) {
+			assert.Equal(t, connect.CodeInternal, connect.CodeOf(err))
+		}
+		assert.NoError(t, mock.ExpectationsWereMet())
+
+		// p1 files moved and committed.
+		assert.True(t, fileExists(root, "alice", db.PostTypeInstagram, "existing_owner", "p1.jpg"))
+		assert.False(t, fileExists(root, "alice", db.PostTypeInstagram, "old_owner", "p1.jpg"))
+
+		// p2 rolled back p2_ok.jpg and preserved existing_owner/conflict.jpg.
+		assert.True(t, fileExists(root, "alice", db.PostTypeInstagram, "old_owner", "p2_ok.jpg"))
+		assert.False(t, fileExists(root, "alice", db.PostTypeInstagram, "existing_owner", "p2_ok.jpg"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeInstagram, "old_owner", "conflict.jpg"))
+		existingData, readErr := os.ReadFile(filepath.Join(root, "alice", string(db.PostTypeInstagram), "existing_owner", "conflict.jpg"))
+		assert.NoError(t, readErr)
+		assert.Equal(t, "existing-conflict", string(existingData))
+
+		// p3 untouched.
+		assert.True(t, fileExists(root, "alice", db.PostTypeInstagram, "old_owner", "p3.jpg"))
+	})
+
+	t.Run("SinglePostNotFound", func(t *testing.T) {
+		server, mock, cleanup := newMockServer(t, t.TempDir())
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
+
+		mock.ExpectQuery("-- name: HistoryGetByOwner").
+			WithArgs("tiktok", "old_owner", "missing", "alice").
+			WillReturnError(sql.ErrNoRows)
+
+		_, err := server.RenamePostOwner(ctx, &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_TikTok,
+			OldOwner:  "old_owner",
+			NewOwner:  "new_owner",
+			Post:      strPtrOpt("missing"),
+			UpdateAll: false,
+		})
+		if assert.Error(t, err) {
+			assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+		}
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("SinglePostRenameMovesOnlyTargetPostFiles", func(t *testing.T) {
+		root := t.TempDir()
+		server, mock, cleanup := newMockServer(t, root)
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
+
+		p1 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeTiktok,
+			PostOwner: "old_owner",
+			Post:      "p1",
+			PostDate:  baseTime,
+			Files:     []string{"p1.mp4", "p1_cover.jpeg"},
+		}
+		writeTestFile(t, root, "alice", db.PostTypeTiktok, "old_owner", "p1.mp4", "v1")
+		writeTestFile(t, root, "alice", db.PostTypeTiktok, "old_owner", "p1_cover.jpeg", "c1")
+		writeTestFile(t, root, "alice", db.PostTypeTiktok, "old_owner", "p2.mp4", "v2")
+
+		mock.ExpectQuery("-- name: HistoryGetByOwner").
+			WithArgs("tiktok", "old_owner", "p1", "alice").
+			WillReturnRows(newHistoryRows(p1))
+
+		p1Updated := p1
+		p1Updated.PostOwner = "new_owner"
+		mock.ExpectBegin()
+		mock.ExpectQuery("-- name: HistoryUpdatePostOwner").
+			WithArgs("new_owner", "tiktok", "old_owner", "p1", "alice").
+			WillReturnRows(newHistoryRows(p1Updated))
+		mock.ExpectCommit()
+
+		_, err := server.RenamePostOwner(ctx, &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_TikTok,
+			OldOwner:  "old_owner",
+			NewOwner:  "new_owner",
+			Post:      strPtrOpt("p1"),
+			UpdateAll: false,
+		})
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+
+		assert.True(t, fileExists(root, "alice", db.PostTypeTiktok, "new_owner", "p1.mp4"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeTiktok, "new_owner", "p1_cover.jpeg"))
+		assert.False(t, fileExists(root, "alice", db.PostTypeTiktok, "old_owner", "p1.mp4"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeTiktok, "old_owner", "p2.mp4"))
+	})
+
+	t.Run("SinglePostRenameRemovesEmptyOldDirAndRollsBackOnCommitFailure", func(t *testing.T) {
+		root := t.TempDir()
+		server, mock, cleanup := newMockServer(t, root)
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
+
+		p1 := db.History{
+			Username:  "alice",
+			PostType:  db.PostTypeVsco,
+			PostOwner: "old_owner",
+			Post:      "p1",
+			PostDate:  baseTime,
+			Files:     []string{"p1.jpg"},
+		}
+		writeTestFile(t, root, "alice", db.PostTypeVsco, "old_owner", "p1.jpg", "img")
+
+		// First attempt fails commit -> files rolled back to old_owner
+		p1Updated := p1
+		p1Updated.PostOwner = "new_owner"
+		mock.ExpectQuery("-- name: HistoryGetByOwner").
+			WithArgs("vsco", "old_owner", "p1", "alice").
+			WillReturnRows(newHistoryRows(p1))
+		mock.ExpectBegin()
+		mock.ExpectQuery("-- name: HistoryUpdatePostOwner").
+			WithArgs("new_owner", "vsco", "old_owner", "p1", "alice").
+			WillReturnRows(newHistoryRows(p1Updated))
+		mock.ExpectCommit().WillReturnError(errors.New("commit failed"))
+
+		_, err := server.RenamePostOwner(ctx, &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_VSCO,
+			OldOwner:  "old_owner",
+			NewOwner:  "new_owner",
+			Post:      strPtrOpt("p1"),
+			UpdateAll: false,
+		})
+		assert.Error(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.True(t, fileExists(root, "alice", db.PostTypeVsco, "old_owner", "p1.jpg"))
+		assert.False(t, fileExists(root, "alice", db.PostTypeVsco, "new_owner", "p1.jpg"))
+
+		// Second attempt succeeds -> old_owner dir removed
+		mock.ExpectQuery("-- name: HistoryGetByOwner").
+			WithArgs("vsco", "old_owner", "p1", "alice").
+			WillReturnRows(newHistoryRows(p1))
+		mock.ExpectBegin()
+		mock.ExpectQuery("-- name: HistoryUpdatePostOwner").
+			WithArgs("new_owner", "vsco", "old_owner", "p1", "alice").
+			WillReturnRows(newHistoryRows(p1Updated))
+		mock.ExpectCommit()
+
+		_, err = server.RenamePostOwner(ctx, &v1.RenamePostOwnerRequest{
+			Type:      v1.PostType_VSCO,
+			OldOwner:  "old_owner",
+			NewOwner:  "new_owner",
+			Post:      strPtrOpt("p1"),
+			UpdateAll: false,
+		})
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.False(t, dirExists(root, "alice", db.PostTypeVsco, "old_owner"))
+		assert.True(t, fileExists(root, "alice", db.PostTypeVsco, "new_owner", "p1.jpg"))
+	})
+}

@@ -6,11 +6,14 @@ import (
 	"errors"
 	"math"
 	"sort"
+	"strings"
 
 	"connectrpc.com/connect"
 	v1 "github.com/AppleGamer22/raker/server/buf/proto/raker/v1"
 	"github.com/AppleGamer22/raker/server/db"
+	"github.com/charmbracelet/log"
 	"google.golang.org/genproto/googleapis/type/latlng"
+	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -207,4 +210,201 @@ func (server *RakerServer) SearchHistoryOwners(ctx context.Context, request *v1.
 			return owners
 		}(),
 	}, nil
+}
+
+func isValidOwnerSegment(owner string) bool {
+	if owner == "" || owner == "." || owner == ".." {
+		return false
+	}
+	return !strings.ContainsAny(owner, "/\\\r\n")
+}
+
+// RenamePostOwner implements [v1connect.RakerServerHandler].
+func (server *RakerServer) RenamePostOwner(ctx context.Context, request *v1.RenamePostOwnerRequest) (*emptypb.Empty, error) {
+	user, ok := ctx.Value(authenticatedUserKey).(db.User)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not authenticated"))
+	}
+
+	if _, ok := v1.PostType_name[int32(request.Type)]; !ok {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid post type"))
+	}
+	postType := PostTypePB2DB(request.Type)
+
+	oldOwner := strings.TrimSpace(request.OldOwner)
+	newOwner := strings.TrimSpace(request.NewOwner)
+	if !isValidOwnerSegment(oldOwner) || !isValidOwnerSegment(newOwner) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid post owner"))
+	}
+
+	if !request.UpdateAll && request.GetPost() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("post is required when update_all is false"))
+	}
+
+	if oldOwner == newOwner {
+		return &emptypb.Empty{}, nil
+	}
+
+	if server.DBConnection == nil {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("database connection is not initialized"))
+	}
+
+	if !request.UpdateAll {
+		history, err := server.DBClient.HistoryGetByOwner(ctx, db.HistoryGetByOwnerParams{
+			PostType:  postType,
+			PostOwner: oldOwner,
+			Post:      request.GetPost(),
+			Username:  user.Username,
+		})
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, connect.NewError(connect.CodeNotFound, err)
+			}
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+
+		if err := server.migrateHistoriesProgressively(ctx, user, postType, oldOwner, newOwner, []db.History{history}); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+
+		return &emptypb.Empty{}, nil
+	}
+
+	histories, err := server.DBClient.HistoriesByOwner(ctx, db.HistoriesByOwnerParams{
+		PostType:  postType,
+		PostOwner: oldOwner,
+		Username:  user.Username,
+	})
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if len(histories) == 0 {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("no posts found for owner"))
+	}
+
+	existingCount, err := server.DBClient.HistoryCountByOwner(ctx, db.HistoryCountByOwnerParams{
+		PostType:  postType,
+		PostOwner: newOwner,
+		Username:  user.Username,
+	})
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	storage := server.storage()
+	dirExists, err := storage.OwnerDirExists(user, postType, newOwner)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	if existingCount == 0 && !dirExists {
+		if err := server.renameOwnerFolder(ctx, storage, user, postType, oldOwner, newOwner); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		return &emptypb.Empty{}, nil
+	}
+
+	if err := server.migrateHistoriesProgressively(ctx, user, postType, oldOwner, newOwner, histories); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	return &emptypb.Empty{}, nil
+}
+
+func (server *RakerServer) renameOwnerFolder(
+	ctx context.Context,
+	storage *storageHandler,
+	user db.User,
+	postType db.PostType,
+	oldOwner, newOwner string,
+) error {
+	tx, err := server.DBConnection.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	qtx := server.DBClient.WithTx(tx)
+	if err := qtx.HistoryUpdateOwner(ctx, db.HistoryUpdateOwnerParams{
+		NewOwner: newOwner,
+		PostType: postType,
+		OldOwner: oldOwner,
+		Username: user.Username,
+	}); err != nil {
+		return err
+	}
+
+	if err := storage.RenameOwnerDir(user, postType, oldOwner, newOwner); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		if rollbackErr := storage.RenameOwnerDir(user, postType, newOwner, oldOwner); rollbackErr != nil {
+			return errors.Join(err, rollbackErr)
+		}
+		return err
+	}
+
+	return nil
+}
+
+func (server *RakerServer) migrateHistoriesProgressively(
+	ctx context.Context,
+	user db.User,
+	postType db.PostType,
+	oldOwner, newOwner string,
+	histories []db.History,
+) error {
+	storage := server.storage()
+	for _, history := range histories {
+		if err := server.migrateSingleHistory(ctx, storage, user, postType, oldOwner, newOwner, history); err != nil {
+			return err
+		}
+	}
+
+	if err := storage.RemoveEmptyOwnerDir(user, postType, oldOwner); err != nil {
+		log.Warnf("failed to remove empty directory for %s/%s/%s: %v", user.Username, postType, oldOwner, err)
+	}
+
+	return nil
+}
+
+func (server *RakerServer) migrateSingleHistory(
+	ctx context.Context,
+	storage *storageHandler,
+	user db.User,
+	postType db.PostType,
+	oldOwner, newOwner string,
+	history db.History,
+) error {
+	tx, err := server.DBConnection.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	qtx := server.DBClient.WithTx(tx)
+	if _, err := qtx.HistoryUpdatePostOwner(ctx, db.HistoryUpdatePostOwnerParams{
+		NewOwner: newOwner,
+		PostType: postType,
+		OldOwner: oldOwner,
+		Post:     history.Post,
+		Username: user.Username,
+	}); err != nil {
+		return err
+	}
+
+	movedFiles, err := storage.MoveFiles(user, postType, oldOwner, newOwner, history.Files)
+	if err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		if rollbackErr := storage.RollbackMovedFiles(user, postType, oldOwner, newOwner, movedFiles); rollbackErr != nil {
+			return errors.Join(err, rollbackErr)
+		}
+		return err
+	}
+
+	return nil
 }

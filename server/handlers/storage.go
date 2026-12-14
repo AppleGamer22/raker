@@ -104,6 +104,7 @@ func (server *RakerServer) NewStorageHandler(root string, directories bool) *sto
 		fileServer:  http.FileServer(http.Dir(root)),
 		server:      server,
 	}
+	server.storageHandler = &StorageHandler
 	return &StorageHandler
 }
 
@@ -699,4 +700,164 @@ func (server *RakerServer) DuplicateFile(ctx context.Context, request *v1.FileSu
 		Post:      request.Post,
 		File:      duplicateFileName,
 	}, nil
+}
+
+func (handler *storageHandler) ownerDir(user db.User, media db.PostType, owner string) string {
+	return cleaner.Path(path.Join(handler.root, user.Username, string(media), owner))
+}
+
+func (handler *storageHandler) filePath(user db.User, media db.PostType, owner, fileName string) string {
+	return cleaner.Path(path.Join(handler.root, user.Username, string(media), owner, fileName))
+}
+
+func (handler *storageHandler) lockFilePair(pathA, pathB string) func() {
+	if pathA == pathB {
+		muIface, _ := handler.fileLocks.LoadOrStore(pathA, &sync.Mutex{})
+		mu := muIface.(*sync.Mutex)
+		mu.Lock()
+		return mu.Unlock
+	}
+
+	first, second := pathA, pathB
+	if first > second {
+		first, second = second, first
+	}
+
+	muFirstIface, _ := handler.fileLocks.LoadOrStore(first, &sync.Mutex{})
+	muFirst := muFirstIface.(*sync.Mutex)
+	muFirst.Lock()
+
+	muSecondIface, _ := handler.fileLocks.LoadOrStore(second, &sync.Mutex{})
+	muSecond := muSecondIface.(*sync.Mutex)
+	muSecond.Lock()
+
+	return func() {
+		muSecond.Unlock()
+		muFirst.Unlock()
+	}
+}
+
+// OwnerDirExists reports whether an owner directory (or entry) already exists on disk.
+func (handler *storageHandler) OwnerDirExists(user db.User, media db.PostType, owner string) (bool, error) {
+	_, err := os.Stat(handler.ownerDir(user, media, owner))
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return false, err
+}
+
+// RenameOwnerDir renames an owner's storage directory when the target owner folder does not exist.
+func (handler *storageHandler) RenameOwnerDir(user db.User, media db.PostType, oldOwner, newOwner string) error {
+	oldDir := handler.ownerDir(user, media, oldOwner)
+	newDir := handler.ownerDir(user, media, newOwner)
+
+	if _, err := os.Stat(oldDir); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+
+	if _, err := os.Stat(newDir); err == nil {
+		return fmt.Errorf("destination directory %s already exists", newDir)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	return os.Rename(oldDir, newDir)
+}
+
+func (handler *storageHandler) moveFile(srcPath, dstPath string) (bool, error) {
+	unlock := handler.lockFilePair(srcPath, dstPath)
+	defer unlock()
+
+	_, srcErr := os.Stat(srcPath)
+	_, dstErr := os.Stat(dstPath)
+
+	if srcErr != nil {
+		if errors.Is(srcErr, os.ErrNotExist) {
+			if dstErr == nil {
+				// Already present at destination; nothing to move and nothing to roll back.
+				return false, nil
+			}
+			if errors.Is(dstErr, os.ErrNotExist) {
+				return false, fmt.Errorf("file %s does not exist", srcPath)
+			}
+			return false, dstErr
+		}
+		return false, srcErr
+	}
+
+	if dstErr == nil {
+		return false, fmt.Errorf("destination file %s already exists", dstPath)
+	} else if !errors.Is(dstErr, os.ErrNotExist) {
+		return false, dstErr
+	}
+
+	if err := os.MkdirAll(path.Dir(dstPath), 0o755); err != nil {
+		return false, err
+	}
+
+	if err := os.Rename(srcPath, dstPath); err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
+// MoveFiles progressively moves files from oldOwner to newOwner, rolling back moved files on failure.
+func (handler *storageHandler) MoveFiles(user db.User, media db.PostType, oldOwner, newOwner string, fileNames []string) ([]string, error) {
+	movedFiles := make([]string, 0, len(fileNames))
+	for _, fileName := range fileNames {
+		srcPath := handler.filePath(user, media, oldOwner, fileName)
+		dstPath := handler.filePath(user, media, newOwner, fileName)
+
+		moved, err := handler.moveFile(srcPath, dstPath)
+		if err != nil {
+			if rollbackErr := handler.RollbackMovedFiles(user, media, oldOwner, newOwner, movedFiles); rollbackErr != nil {
+				return nil, errors.Join(err, rollbackErr)
+			}
+			return nil, err
+		}
+		if moved {
+			movedFiles = append(movedFiles, fileName)
+		}
+	}
+	return movedFiles, nil
+}
+
+// RollbackMovedFiles moves previously moved files back from newOwner to oldOwner.
+func (handler *storageHandler) RollbackMovedFiles(user db.User, media db.PostType, oldOwner, newOwner string, movedFiles []string) error {
+	var rollbackErr error
+	for i := len(movedFiles) - 1; i >= 0; i-- {
+		fileName := movedFiles[i]
+		srcPath := handler.filePath(user, media, newOwner, fileName)
+		dstPath := handler.filePath(user, media, oldOwner, fileName)
+		if _, err := handler.moveFile(srcPath, dstPath); err != nil {
+			rollbackErr = errors.Join(rollbackErr, err)
+		}
+	}
+	return rollbackErr
+}
+
+// RemoveEmptyOwnerDir deletes the owner's storage directory if it exists and is empty.
+func (handler *storageHandler) RemoveEmptyOwnerDir(user db.User, media db.PostType, owner string) error {
+	ownerDir := handler.ownerDir(user, media, owner)
+	entries, err := os.ReadDir(ownerDir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+
+	if len(entries) == 0 {
+		if err := os.Remove(ownerDir); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }

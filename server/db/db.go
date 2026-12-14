@@ -24,6 +24,9 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.historiesByOwnerStmt, err = db.PrepareContext(ctx, historiesByOwner); err != nil {
+		return nil, fmt.Errorf("error preparing query HistoriesByOwner: %w", err)
+	}
 	if q.historiesCategoryRenameStmt, err = db.PrepareContext(ctx, historiesCategoryRename); err != nil {
 		return nil, fmt.Errorf("error preparing query HistoriesCategoryRename: %w", err)
 	}
@@ -38,6 +41,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.historyCountByFileStmt, err = db.PrepareContext(ctx, historyCountByFile); err != nil {
 		return nil, fmt.Errorf("error preparing query HistoryCountByFile: %w", err)
+	}
+	if q.historyCountByOwnerStmt, err = db.PrepareContext(ctx, historyCountByOwner); err != nil {
+		return nil, fmt.Errorf("error preparing query HistoryCountByOwner: %w", err)
 	}
 	if q.historyGetStmt, err = db.PrepareContext(ctx, historyGet); err != nil {
 		return nil, fmt.Errorf("error preparing query HistoryGet: %w", err)
@@ -62,6 +68,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.historyUpdateOwnerStmt, err = db.PrepareContext(ctx, historyUpdateOwner); err != nil {
 		return nil, fmt.Errorf("error preparing query HistoryUpdateOwner: %w", err)
+	}
+	if q.historyUpdatePostOwnerStmt, err = db.PrepareContext(ctx, historyUpdatePostOwner); err != nil {
+		return nil, fmt.Errorf("error preparing query HistoryUpdatePostOwner: %w", err)
 	}
 	if q.passkeyDeleteStmt, err = db.PrepareContext(ctx, passkeyDelete); err != nil {
 		return nil, fmt.Errorf("error preparing query PasskeyDelete: %w", err)
@@ -110,6 +119,11 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
+	if q.historiesByOwnerStmt != nil {
+		if cerr := q.historiesByOwnerStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing historiesByOwnerStmt: %w", cerr)
+		}
+	}
 	if q.historiesCategoryRenameStmt != nil {
 		if cerr := q.historiesCategoryRenameStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing historiesCategoryRenameStmt: %w", cerr)
@@ -133,6 +147,11 @@ func (q *Queries) Close() error {
 	if q.historyCountByFileStmt != nil {
 		if cerr := q.historyCountByFileStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing historyCountByFileStmt: %w", cerr)
+		}
+	}
+	if q.historyCountByOwnerStmt != nil {
+		if cerr := q.historyCountByOwnerStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing historyCountByOwnerStmt: %w", cerr)
 		}
 	}
 	if q.historyGetStmt != nil {
@@ -173,6 +192,11 @@ func (q *Queries) Close() error {
 	if q.historyUpdateOwnerStmt != nil {
 		if cerr := q.historyUpdateOwnerStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing historyUpdateOwnerStmt: %w", cerr)
+		}
+	}
+	if q.historyUpdatePostOwnerStmt != nil {
+		if cerr := q.historyUpdatePostOwnerStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing historyUpdatePostOwnerStmt: %w", cerr)
 		}
 	}
 	if q.passkeyDeleteStmt != nil {
@@ -284,11 +308,13 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                             DBTX
 	tx                             *sql.Tx
+	historiesByOwnerStmt           *sql.Stmt
 	historiesCategoryRenameStmt    *sql.Stmt
 	historyAddStmt                 *sql.Stmt
 	historyAddFromArchiveStmt      *sql.Stmt
 	historyCountStmt               *sql.Stmt
 	historyCountByFileStmt         *sql.Stmt
+	historyCountByOwnerStmt        *sql.Stmt
 	historyGetStmt                 *sql.Stmt
 	historyGetByOwnerStmt          *sql.Stmt
 	historyGetPageStmt             *sql.Stmt
@@ -297,6 +323,7 @@ type Queries struct {
 	historyUpdateCategoriesStmt    *sql.Stmt
 	historyUpdateCoordinatesStmt   *sql.Stmt
 	historyUpdateOwnerStmt         *sql.Stmt
+	historyUpdatePostOwnerStmt     *sql.Stmt
 	passkeyDeleteStmt              *sql.Stmt
 	passkeyRenameStmt              *sql.Stmt
 	passkeyUpdateSignCountStmt     *sql.Stmt
@@ -317,11 +344,13 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                             tx,
 		tx:                             tx,
+		historiesByOwnerStmt:           q.historiesByOwnerStmt,
 		historiesCategoryRenameStmt:    q.historiesCategoryRenameStmt,
 		historyAddStmt:                 q.historyAddStmt,
 		historyAddFromArchiveStmt:      q.historyAddFromArchiveStmt,
 		historyCountStmt:               q.historyCountStmt,
 		historyCountByFileStmt:         q.historyCountByFileStmt,
+		historyCountByOwnerStmt:        q.historyCountByOwnerStmt,
 		historyGetStmt:                 q.historyGetStmt,
 		historyGetByOwnerStmt:          q.historyGetByOwnerStmt,
 		historyGetPageStmt:             q.historyGetPageStmt,
@@ -330,6 +359,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		historyUpdateCategoriesStmt:    q.historyUpdateCategoriesStmt,
 		historyUpdateCoordinatesStmt:   q.historyUpdateCoordinatesStmt,
 		historyUpdateOwnerStmt:         q.historyUpdateOwnerStmt,
+		historyUpdatePostOwnerStmt:     q.historyUpdatePostOwnerStmt,
 		passkeyDeleteStmt:              q.passkeyDeleteStmt,
 		passkeyRenameStmt:              q.passkeyRenameStmt,
 		passkeyUpdateSignCountStmt:     q.passkeyUpdateSignCountStmt,

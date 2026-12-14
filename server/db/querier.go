@@ -11,11 +11,13 @@ import (
 )
 
 type Querier interface {
+	HistoriesByOwner(ctx context.Context, arg HistoriesByOwnerParams) ([]History, error)
 	HistoriesCategoryRename(ctx context.Context, arg HistoriesCategoryRenameParams) error
 	HistoryAdd(ctx context.Context, arg HistoryAddParams) (History, error)
 	HistoryAddFromArchive(ctx context.Context, arg HistoryAddFromArchiveParams) (History, error)
 	HistoryCount(ctx context.Context, arg HistoryCountParams) (int64, error)
 	HistoryCountByFile(ctx context.Context, arg HistoryCountByFileParams) (int64, error)
+	HistoryCountByOwner(ctx context.Context, arg HistoryCountByOwnerParams) (int64, error)
 	HistoryGet(ctx context.Context, arg HistoryGetParams) (History, error)
 	HistoryGetByOwner(ctx context.Context, arg HistoryGetByOwnerParams) (History, error)
 	// https://docs.sqlc.dev/en/stable/howto/select.html#passing-a-slice-as-a-parameter-to-a-query
@@ -26,6 +28,7 @@ type Querier interface {
 	HistoryUpdateCategories(ctx context.Context, arg HistoryUpdateCategoriesParams) (History, error)
 	HistoryUpdateCoordinates(ctx context.Context, arg HistoryUpdateCoordinatesParams) error
 	HistoryUpdateOwner(ctx context.Context, arg HistoryUpdateOwnerParams) error
+	HistoryUpdatePostOwner(ctx context.Context, arg HistoryUpdatePostOwnerParams) (History, error)
 	PasskeyDelete(ctx context.Context, arg PasskeyDeleteParams) error
 	PasskeyRename(ctx context.Context, arg PasskeyRenameParams) error
 	PasskeyUpdateSignCount(ctx context.Context, passkeyID []byte) error

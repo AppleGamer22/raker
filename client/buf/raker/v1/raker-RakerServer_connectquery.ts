@@ -110,6 +110,11 @@ export const removeFiles = RakerServer.method.removeFiles;
 export const updateCategories = RakerServer.method.updateCategories;
 
 /**
+ * @generated from rpc raker.v1.RakerServer.RenamePostOwner
+ */
+export const renamePostOwner = RakerServer.method.renamePostOwner;
+
+/**
  * @generated from rpc raker.v1.RakerServer.SearchHistory
  */
 export const searchHistory = RakerServer.method.searchHistory;

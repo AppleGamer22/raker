@@ -23,6 +23,7 @@ import z from "zod";
 
 import {
   removeFiles,
+  renamePostOwner,
   updateCategories,
 } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { PostType, type ScrapeResponse } from "@/buf/raker/v1/raker_pb";
@@ -241,7 +242,8 @@ export function PostOwnerContextMenuContent({
 }) {
   const target = inPWA() ? undefined : "_blank";
   const { promptEdit, DialogComponent: EditConfirmDialog } = useEditPostOwnerDialog();
-  const {confirm, DialogComponent: ConfirmDialog} = useConfirmationDialog()
+  const { confirm, DialogComponent: ConfirmDialog } = useConfirmationDialog();
+  const renamePostOwnerMutation = useMutation(renamePostOwner);
   return (
     <>
       <EditConfirmDialog />
@@ -292,40 +294,44 @@ export function PostOwnerContextMenuContent({
           <ContextMenuItem onClick={() => writeClipboard(result.postOwner)}>
             <CopyIcon /> Copy
           </ContextMenuItem>
-          <ContextMenuItem
-            onClick={async () => {
-              try {
-                const updated = await promptEdit({
-                  initialPostOwner: result.postOwner,
-                  post: result.post,
-                });
+          {result.postType > -1 && Boolean(result.post) && (
+            <ContextMenuItem
+              disabled={renamePostOwnerMutation.isPending}
+              onClick={async () => {
+                try {
+                  const updated = await promptEdit({
+                    initialPostOwner: result.postOwner,
+                    post: result.post,
+                  });
 
-                // User canceled
-                if (!updated) return;
+                  // User canceled or unchanged
+                  if (!updated || updated.postOwner === result.postOwner) return;
 
-                const sure = await confirm({
-                  title: "Are you sure?",
-                  description: `Are you sure you want to rename ${updated.updateAll ? `all posts under ${result.postOwner}` : `the post ${result.post}`} to be under ${updated.postOwner}`,
-                  isDestructive: true,
-                });
+                  const sure = await confirm({
+                    title: "Are you sure?",
+                    description: `Are you sure you want to rename ${updated.updateAll ? `all posts under ${result.postOwner}` : `the post ${result.post}`} to be under ${updated.postOwner}`,
+                    isDestructive: true,
+                  });
 
-                // User canceled
-                if (!sure) return;
+                  // User canceled
+                  if (!sure) return;
 
-                // updated.postOwner -> string
-                // updated.updateAll -> boolean
-                // await updatePostOwnerMutation({
-                // 	newOwner: updated.postOwner,
-                // 	updateAll: updated.updateAll,
-                // });
-                location.reload();
-              } catch (err) {
-                Toaster.error(err as Error);
-              }
-            }}
-          >
-            <PencilIcon /> Rename Post Owner
-          </ContextMenuItem>
+                  await renamePostOwnerMutation.mutateAsync({
+                    type: result.postType,
+                    oldOwner: result.postOwner,
+                    newOwner: updated.postOwner,
+                    post: updated.updateAll ? undefined : result.post,
+                    updateAll: updated.updateAll,
+                  });
+                  location.reload();
+                } catch (err) {
+                  Toaster.error(err as Error);
+                }
+              }}
+            >
+              <PencilIcon /> Rename Post Owner
+            </ContextMenuItem>
+          )}
         </ContextMenuGroup>
       </ContextMenuContent>
     </>

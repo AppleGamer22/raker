@@ -81,7 +81,7 @@ VALUES (
 	'instagram',
 	$6::text[])
 RETURNING
-	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, id, threads_session_id, threads_user_id
+	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, threads_session_id, threads_user_id, id
 `
 
 type UserAddParams struct {
@@ -112,9 +112,9 @@ func (q *Queries) UserAdd(ctx context.Context, arg UserAddParams) (User, error) 
 		pq.Array(&i.Categories),
 		&i.TiktokSessionID,
 		&i.TiktokSessionIDGuard,
-		&i.ID,
 		&i.ThreadsSessionID,
 		&i.ThreadsUserID,
+		&i.ID,
 	)
 	return i, err
 }
@@ -217,7 +217,7 @@ func (q *Queries) UserCreatePasskey(ctx context.Context, arg UserCreatePasskeyPa
 
 const userGetByID = `-- name: UserGetByID :one
 SELECT
-	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, id, threads_session_id, threads_user_id
+	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, threads_session_id, threads_user_id, id
 FROM
 	Users
 WHERE
@@ -236,16 +236,16 @@ func (q *Queries) UserGetByID(ctx context.Context, userID uuid.UUID) (User, erro
 		pq.Array(&i.Categories),
 		&i.TiktokSessionID,
 		&i.TiktokSessionIDGuard,
-		&i.ID,
 		&i.ThreadsSessionID,
 		&i.ThreadsUserID,
+		&i.ID,
 	)
 	return i, err
 }
 
 const userGetByUsername = `-- name: UserGetByUsername :one
 SELECT
-	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, id, threads_session_id, threads_user_id
+	username, password_hash, instagram_session_id, instagram_user_id, network, categories, tiktok_session_id, tiktok_session_id_guard, threads_session_id, threads_user_id, id
 FROM
 	Users
 WHERE
@@ -264,9 +264,9 @@ func (q *Queries) UserGetByUsername(ctx context.Context, username string) (User,
 		pq.Array(&i.Categories),
 		&i.TiktokSessionID,
 		&i.TiktokSessionIDGuard,
-		&i.ID,
 		&i.ThreadsSessionID,
 		&i.ThreadsUserID,
+		&i.ID,
 	)
 	return i, err
 }

@@ -110,6 +110,42 @@ WHERE
 	AND post_owner = sqlc.arg(old_owner)::text
 	AND username = sqlc.arg(username)::text;
 
+-- name: HistoryUpdatePostOwner :one
+UPDATE
+	Histories
+SET
+	post_owner = sqlc.arg(new_owner)::text
+WHERE
+	post_type = sqlc.arg(post_type)::post_type
+	AND post_owner = sqlc.arg(old_owner)::text
+	AND post = sqlc.arg(post)::text
+	AND username = sqlc.arg(username)::text
+RETURNING
+	*;
+
+-- name: HistoriesByOwner :many
+SELECT
+	*
+FROM
+	Histories
+WHERE
+	post_type = sqlc.arg(post_type)::post_type
+	AND post_owner = sqlc.arg(post_owner)::text
+	AND username = sqlc.arg(username)::text
+ORDER BY
+	post_date ASC,
+	post ASC;
+
+-- name: HistoryCountByOwner :one
+SELECT
+	count(*)
+FROM
+	Histories
+WHERE
+	post_type = sqlc.arg(post_type)::post_type
+	AND post_owner = sqlc.arg(post_owner)::text
+	AND username = sqlc.arg(username)::text;
+
 -- name: HistoryUpdateCoordinates :exec
 UPDATE
 	Histories
