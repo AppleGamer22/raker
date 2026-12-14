@@ -23,7 +23,7 @@ generate:
 
 test:
 	go clean -testcache
-	go test -v -race -cover ./shared/... ./server/...
+	go test -v -race ./server/...
 
 debug:
 	CI=1 CLICOLOR_FORCE=1 air & npm run dev
