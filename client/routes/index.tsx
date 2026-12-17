@@ -35,6 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirmationDialog } from "@/hooks/use-confirmation-dialog";
 import { useUser } from "@/hooks/user-provider";
 import { Toaster } from "@/lib/utils";
+import { useTheme } from "@/hooks/theme-provider";
 // import { createRootRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({ component: AuthPage, ssr: false });
@@ -120,6 +121,9 @@ function PasskeysForm() {
 		const renamePasskeyMutation = useMutation(renamePasskey);
 		const deletePasskeyMutation = useMutation(deletePasskey);
 		const [name, setName] = useState(passkey.name);
+		const { computedTheme } = useTheme();
+
+		const aaguid = Array.from(passkey.aaguid, (b) => b.toString(16).padStart(2, "0")).join("").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 
 		useEffect(() => {
 			setName(passkey.name);
@@ -132,7 +136,7 @@ function PasskeysForm() {
 			<div className="flex items-center gap-3 overflow-x-auto rounded-lg border bg-card p-3">
 				<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border bg-muted text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
 					{/* placeholder for vendor logo derived from aaguid */}
-					Logo
+					<img src={`https://webauthn.passwordless.id/authenticators/${aaguid}-${computedTheme}.png`} />
 				</div>
 				<div className="min-w-0 flex-1">
 					<Textarea
