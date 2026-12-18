@@ -266,8 +266,8 @@ func (handler *storageHandler) Save(user db.User, media db.PostType, owner, file
 	}
 
 	ext, body := detectResponseExtension(response, response.Body)
-	if ext != "" {
-		log.Debugf("context type of %s detected for %s", ext, mediaPath)
+	if ext != "" && !strings.HasSuffix(fileName, ext) {
+		log.Debugf("context type of %s detected for %s", ext, filePath)
 		fileName = replaceExtension(fileName, ext)
 		filePath = path.Join(user.Username, string(media), owner, fileName)
 		mediaPath = cleaner.Path(path.Join(handler.root, filePath))
