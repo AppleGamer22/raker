@@ -11,6 +11,7 @@ import (
 	"image/jpeg"
 	_ "image/jpeg"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"os/exec"
@@ -37,6 +38,59 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+func extensionForMediaType(mediaType string) string {
+	switch strings.ToLower(strings.TrimSpace(mediaType)) {
+	case "image/jpeg", "image/jpg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	case "image/gif":
+		return ".gif"
+	case "video/mp4":
+		return ".mp4"
+	case "video/mp2t":
+		return ".ts"
+	default:
+		return ""
+	}
+}
+
+func detectResponseExtension(resp *http.Response, body io.Reader) (string, io.Reader) {
+	var contentType string
+	if ct := resp.Header.Get("Content-Type"); ct != "" {
+		if parsed, _, err := mime.ParseMediaType(ct); err == nil {
+			contentType = parsed
+		}
+	}
+
+	// Sniff first 512 bytes if Content-Type is missing or generic.
+	var prefix bytes.Buffer
+	sniffReader := io.TeeReader(io.LimitReader(body, 512), &prefix)
+	sniffedBytes, _ := io.ReadAll(sniffReader)
+	combinedBody := io.MultiReader(&prefix, body)
+
+	if contentType == "" || contentType == "application/octet-stream" {
+		if len(sniffedBytes) > 0 {
+			detected := http.DetectContentType(sniffedBytes)
+			if parsed, _, err := mime.ParseMediaType(detected); err == nil {
+				contentType = parsed
+			}
+		}
+	}
+
+	return extensionForMediaType(contentType), combinedBody
+}
+
+func replaceExtension(fileName, newExt string) string {
+	if newExt == "" {
+		return fileName
+	}
+	base := strings.TrimSuffix(fileName, path.Ext(fileName))
+	return base + newExt
+}
 
 // RemoveFile implements [v1connect.RakerServerHandler].
 func (server *RakerServer) RemoveFiles(ctx context.Context, request *v1.RemoveFilesRequest) (*v1.ScrapeResponse, error) {
@@ -144,7 +198,7 @@ func (handler *storageHandler) ServeHTTP(writer http.ResponseWriter, request *ht
 	}
 }
 
-func (handler *storageHandler) Save(user db.User, media db.PostType, owner, fileName, URL string, cookies []*http.Cookie) error {
+func (handler *storageHandler) Save(user db.User, media db.PostType, owner, fileName, URL string, cookies []*http.Cookie) (string, error) {
 	filePath := path.Join(user.Username, string(media), owner, fileName)
 	mediaPath := path.Join(handler.root, filePath)
 	mediaPath = cleaner.Path(mediaPath)
@@ -153,20 +207,20 @@ func (handler *storageHandler) Save(user db.User, media db.PostType, owner, file
 	if err == nil {
 		// return fmt.Errorf("file %s already exists", filePath)
 		log.Debugf("file %s already exists", filePath)
-		return nil
+		return cleaner.Path(fileName), nil
 	}
 
 	directoryName := path.Dir(mediaPath)
 	if _, err := os.Stat(directoryName); err != nil {
-		const userGroupReadable = 660
+		const userGroupReadable = 0o660
 		if err := os.MkdirAll(directoryName, userGroupReadable); err != nil {
-			return err
+			return "", err
 		}
 	}
 
 	request, err := http.NewRequest(http.MethodGet, URL, nil)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	switch media {
@@ -187,35 +241,52 @@ func (handler *storageHandler) Save(user db.User, media db.PostType, owner, file
 	response, err := client.Do(request)
 	if err != nil {
 		log.Error(err)
-		return err
+		return "", err
 	}
 	defer response.Body.Close()
 
 	statusClass := response.StatusCode / 100
 	if statusClass == 4 || statusClass == 5 {
 		log.Errorf("response of %d instead of media", response.StatusCode)
-		return fmt.Errorf("response of %d instead of media", response.StatusCode)
+		return "", fmt.Errorf("response of %d instead of media", response.StatusCode)
 	}
 
 	if media == db.PostTypeVsco && response.Header.Get("Content-Type") == "video/MP2T" {
 		log.Debugf("decoding stream from %s", media)
-		return shared.Stream2MP4(response.Body, mediaPath)
+		mp4FileName := replaceExtension(fileName, ".mp4")
+		mp4FilePath := path.Join(user.Username, string(media), owner, mp4FileName)
+		mp4MediaPath := cleaner.Path(path.Join(handler.root, mp4FilePath))
+
+		if _, err := os.Stat(mp4MediaPath); err == nil {
+			log.Debugf("file %s already exists", mp4FilePath)
+			return mp4FileName, nil
+		}
+
+		return cleaner.Path(fileName), shared.Stream2MP4(response.Body, mp4MediaPath)
+	}
+
+	ext, body := detectResponseExtension(response, response.Body)
+	if ext != "" {
+		log.Debugf("context type of %s detected for %s", ext, mediaPath)
+		fileName = replaceExtension(fileName, ext)
+		filePath = path.Join(user.Username, string(media), owner, fileName)
+		mediaPath = cleaner.Path(path.Join(handler.root, filePath))
 	}
 
 	file, err := os.Create(mediaPath)
 	if err != nil {
 		log.Error(err)
-		return err
+		return "", err
 	}
 	defer file.Close()
 
-	if _, err := io.Copy(file, response.Body); err != nil {
+	if _, err := io.Copy(file, body); err != nil {
 		log.Error(err)
-		return err
+		return "", err
 	}
 
 	log.Debugf("saved %s", filePath)
-	return err
+	return fileName, err
 }
 
 func (handler *storageHandler) SaveBundle(user db.User, media db.PostType, owner string, fileNames, URLs []string, cookies []*http.Cookie) ([]string, error) {
@@ -233,13 +304,16 @@ func (handler *storageHandler) SaveBundle(user db.User, media db.PostType, owner
 		URL := URLs[i]
 		fileName := fileNames[i]
 		go func(fileName, URL string, i int) {
-			if err2 := handler.Save(user, media, owner, fileName, URL, cookies); err2 != nil {
+			defer wg.Done()
+			resolvedFileName, err2 := handler.Save(user, media, owner, fileName, URL, cookies)
+			if err2 != nil {
+				fileNames[i] = ""
 				mutex.Lock()
 				err = errors.Join(err, err2)
-				fileNames[i] = ""
 				mutex.Unlock()
+				return
 			}
-			wg.Done()
+			fileNames[i] = resolvedFileName
 		}(fileName, URL, i)
 	}
 

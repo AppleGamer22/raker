@@ -49,7 +49,8 @@ func (server *RakerServer) ScrapeTikTok(ctx context.Context, request *v1.BinaryS
 	var videoURL string
 	for i, urlString := range videoURLs {
 		fileName := fmt.Sprintf("%s.mp4", request.Post)
-		if err2 := StorageHandler.Save(user, db.PostTypeTiktok, username, fileName, urlString, cookies); err2 != nil {
+		fileName, err2 := StorageHandler.Save(user, db.PostTypeTiktok, username, fileName, urlString, cookies)
+		if err2 != nil {
 			if i == len(videoURLs)-1 {
 				err = errors.Join(err, err2)
 			}
