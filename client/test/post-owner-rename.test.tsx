@@ -245,11 +245,13 @@ describe("PostOwnerContextMenuContent rename flow", () => {
 		await waitFor(() => {
 			expect(toastAddSpy).toHaveBeenCalled();
 		});
-		// The test transport sanitizes thrown error messages, so assert the toast type
-		// and that the failure was reported rather than the exact message text.
+		// ConnectError messages survive the router transport verbatim; the client
+		// prefixes internal codes with "[internal] ", matching what a real
+		// connect-go server's errors look like in Toaster.error(err.message).
 		const toastCall = toastAddSpy.mock.calls[0][0];
 		expect(toastCall.type).toBe("error");
-		expect(toastCall.description).toBeTruthy();
+		expect(toastCall.description).toBe("[internal] rename failed");
+		expect(toastCall.title).toBe("ConnectError");
 		expect(consoleErrorSpy).toHaveBeenCalled();
 		expect(reloadSpy).not.toHaveBeenCalled();
 	});
