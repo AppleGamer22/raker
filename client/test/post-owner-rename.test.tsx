@@ -1,6 +1,6 @@
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { createRouterTransport } from "@connectrpc/connect";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -15,7 +15,7 @@ import {
 } from "@/buf/raker/v1/raker_pb";
 import { PostOwnerContextMenuContent } from "@/components/result";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { Toaster } from "@/components/ui/toast";
+import { toast, Toaster } from "@/components/ui/toast";
 
 vi.mock("@tanstack/react-router", async () => {
 	const actual = await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
@@ -66,39 +66,50 @@ function renderOwnerContextMenu({
 	);
 }
 
+function stubReload() {
+	const reloadSpy = vi.fn<() => void>();
+	vi.stubGlobal("location", { ...window.location, reload: reloadSpy });
+	return reloadSpy;
+}
+
+function makeResult(overrides: MessageInitShape<typeof ScrapeResponseSchema> = {}): ScrapeResponse {
+	return create(ScrapeResponseSchema, {
+		postType: PostType.Instagram,
+		postOwner: "old_owner",
+		post: "post_123",
+		postDate: timestampFromDate(new Date(2026, 0, 1)),
+		files: ["a.jpg"],
+		categories: [],
+		incognito: false,
+		issueLog: [],
+		...overrides,
+	});
+}
+
+async function openRenameDialog() {
+	fireEvent.contextMenu(screen.getByText("owner-badge"));
+	fireEvent.click(await screen.findByText("Rename Post Owner"));
+	const input = await screen.findByLabelText("Post owner");
+	fireEvent.change(input, { target: { value: "new_owner" } });
+	return input;
+}
+
 describe("PostOwnerContextMenuContent rename flow", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	it("wires Rename Post Owner for the current post and reloads after confirmation", async () => {
 		const calls: RenamePostOwnerRequest[] = [];
-		const reloadSpy = vi.fn<() => void>();
-		vi.stubGlobal("location", { ...window.location, reload: reloadSpy });
+		const reloadSpy = stubReload();
 
-		const result = create(ScrapeResponseSchema, {
-			postType: PostType.Instagram,
-			postOwner: "old_owner",
-			post: "post_123",
-			postDate: timestampFromDate(new Date(2026, 0, 1)),
-			files: ["a.jpg"],
-			categories: [],
-			incognito: false,
-			issueLog: [],
-		});
+		renderOwnerContextMenu({ result: makeResult(), onRename: (req) => calls.push(req) });
 
-		renderOwnerContextMenu({ result, onRename: (req) => calls.push(req) });
-
-		fireEvent.contextMenu(screen.getByText("owner-badge"));
-		const renameItem = await screen.findByText("Rename Post Owner");
-		fireEvent.click(renameItem);
-
-		const input = await screen.findByLabelText("Post owner");
-		fireEvent.change(input, { target: { value: "new_owner" } });
+		await openRenameDialog();
 		fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-		const confirmButton = await screen.findByRole("button", { name: "Confirm" });
-		fireEvent.click(confirmButton);
+		fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
 
 		await waitFor(() => {
 			expect(calls).toHaveLength(1);
@@ -116,27 +127,14 @@ describe("PostOwnerContextMenuContent rename flow", () => {
 
 	it("wires Rename Post Owner for all posts in the post type when updateAll is checked", async () => {
 		const calls: RenamePostOwnerRequest[] = [];
-		const reloadSpy = vi.fn<() => void>();
-		vi.stubGlobal("location", { ...window.location, reload: reloadSpy });
+		const reloadSpy = stubReload();
 
-		const result = create(ScrapeResponseSchema, {
-			postType: PostType.Threads,
-			postOwner: "old_owner",
-			post: "post_456",
-			postDate: timestampFromDate(new Date(2026, 0, 1)),
-			files: ["a.jpg"],
-			categories: [],
-			incognito: false,
-			issueLog: [],
+		renderOwnerContextMenu({
+			result: makeResult({ postType: PostType.Threads, post: "post_456" }),
+			onRename: (req) => calls.push(req),
 		});
 
-		renderOwnerContextMenu({ result, onRename: (req) => calls.push(req) });
-
-		fireEvent.contextMenu(screen.getByText("owner-badge"));
-		fireEvent.click(await screen.findByText("Rename Post Owner"));
-
-		const input = await screen.findByLabelText("Post owner");
-		fireEvent.change(input, { target: { value: "merged_owner" } });
+		await openRenameDialog();
 		fireEvent.click(screen.getByRole("checkbox", { name: "Update all records for this owner" }));
 		fireEvent.click(screen.getByRole("button", { name: "Save" }));
 		fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
@@ -149,9 +147,179 @@ describe("PostOwnerContextMenuContent rename flow", () => {
 		expect(calls[0]).toMatchObject({
 			type: PostType.Threads,
 			oldOwner: "old_owner",
-			newOwner: "merged_owner",
+			newOwner: "new_owner",
 			updateAll: true,
 		});
 		expect(calls[0].post).toBeUndefined();
+	});
+
+	it("does not call rename when the edit dialog is canceled", async () => {
+		const calls: RenamePostOwnerRequest[] = [];
+		const reloadSpy = stubReload();
+
+		renderOwnerContextMenu({ result: makeResult(), onRename: (req) => calls.push(req) });
+
+		fireEvent.contextMenu(screen.getByText("owner-badge"));
+		fireEvent.click(await screen.findByText("Rename Post Owner"));
+		await screen.findByLabelText("Post owner");
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+		await waitFor(() => {
+			expect(screen.queryByLabelText("Post owner")).toBeNull();
+		});
+		expect(calls).toHaveLength(0);
+		expect(reloadSpy).not.toHaveBeenCalled();
+	});
+
+	it("does not call rename when the confirmation dialog is canceled", async () => {
+		const calls: RenamePostOwnerRequest[] = [];
+		const reloadSpy = stubReload();
+
+		renderOwnerContextMenu({ result: makeResult(), onRename: (req) => calls.push(req) });
+
+		await openRenameDialog();
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await screen.findByText("Are you sure?");
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+		await waitFor(() => {
+			expect(screen.queryByText("Are you sure?")).toBeNull();
+		});
+		expect(calls).toHaveLength(0);
+		expect(reloadSpy).not.toHaveBeenCalled();
+	});
+
+	it("does not call rename when the owner is unchanged", async () => {
+		const calls: RenamePostOwnerRequest[] = [];
+		const reloadSpy = stubReload();
+
+		renderOwnerContextMenu({ result: makeResult(), onRename: (req) => calls.push(req) });
+
+		fireEvent.contextMenu(screen.getByText("owner-badge"));
+		fireEvent.click(await screen.findByText("Rename Post Owner"));
+		const input = await screen.findByLabelText("Post owner");
+		fireEvent.change(input, { target: { value: "old_owner" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+		expect(calls).toHaveLength(0);
+		expect(reloadSpy).not.toHaveBeenCalled();
+	});
+
+	it("shows an error toast and does not reload when the rename request fails", async () => {
+		const reloadSpy = stubReload();
+		const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const toastAddSpy = vi.spyOn(toast, "add");
+		const queryClient = new QueryClient({
+			defaultOptions: {
+				mutations: { retry: false },
+				queries: { retry: false },
+			},
+		});
+		const transport = createRouterTransport(({ service }) => {
+			service(RakerServer, {
+				renamePostOwner() {
+					throw new ConnectError("rename failed", Code.Internal);
+				},
+			});
+		});
+
+		render(
+			<TransportProvider transport={transport}>
+				<QueryClientProvider client={queryClient}>
+					<ContextMenu>
+						<ContextMenuTrigger>
+							<button type="button">owner-badge</button>
+						</ContextMenuTrigger>
+						<PostOwnerContextMenuContent result={makeResult()} categories={[]} exclusive={false} />
+					</ContextMenu>
+					<Toaster />
+				</QueryClientProvider>
+			</TransportProvider>,
+		);
+
+		await openRenameDialog();
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+
+		await waitFor(() => {
+			expect(toastAddSpy).toHaveBeenCalled();
+		});
+		// The test transport sanitizes thrown error messages, so assert the toast type
+		// and that the failure was reported rather than the exact message text.
+		const toastCall = toastAddSpy.mock.calls[0][0];
+		expect(toastCall.type).toBe("error");
+		expect(toastCall.description).toBeTruthy();
+		expect(consoleErrorSpy).toHaveBeenCalled();
+		expect(reloadSpy).not.toHaveBeenCalled();
+	});
+
+	it("blocks submitting an empty owner", async () => {
+		const calls: RenamePostOwnerRequest[] = [];
+		const reloadSpy = stubReload();
+
+		renderOwnerContextMenu({ result: makeResult(), onRename: (req) => calls.push(req) });
+
+		fireEvent.contextMenu(screen.getByText("owner-badge"));
+		fireEvent.click(await screen.findByText("Rename Post Owner"));
+		const input = await screen.findByLabelText("Post owner");
+		fireEvent.change(input, { target: { value: "" } });
+		fireEvent.blur(input);
+
+		const saveButton = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+		expect(saveButton.disabled).toBe(true);
+		fireEvent.click(saveButton);
+		expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+		expect(calls).toHaveLength(0);
+		expect(reloadSpy).not.toHaveBeenCalled();
+	});
+
+	it("trims whitespace from the new owner before sending the request", async () => {
+		const calls: RenamePostOwnerRequest[] = [];
+		const reloadSpy = stubReload();
+
+		renderOwnerContextMenu({ result: makeResult(), onRename: (req) => calls.push(req) });
+
+		fireEvent.contextMenu(screen.getByText("owner-badge"));
+		fireEvent.click(await screen.findByText("Rename Post Owner"));
+		const input = await screen.findByLabelText("Post owner");
+		fireEvent.change(input, { target: { value: "  padded_owner  " } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+
+		await waitFor(() => {
+			expect(calls).toHaveLength(1);
+		});
+		expect(calls[0].newOwner).toBe("padded_owner");
+		expect(reloadSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it("hides the rename item when the post is missing or the type is unknown", async () => {
+		const noPost = makeResult({ post: "" });
+		renderOwnerContextMenu({ result: noPost, onRename: () => {} });
+		fireEvent.contextMenu(screen.getByText("owner-badge"));
+		expect(await screen.findByText("Copy")).toBeTruthy();
+		expect(screen.queryByText("Rename Post Owner")).toBeNull();
+
+		const unknownType = makeResult({ postType: -1 as unknown as PostType });
+		renderOwnerContextMenu({ result: unknownType, onRename: () => {} });
+		const badges = screen.getAllByText("owner-badge");
+		fireEvent.contextMenu(badges[1]);
+		expect(await screen.findAllByText("Copy")).toHaveLength(2);
+		expect(screen.queryByText("Rename Post Owner")).toBeNull();
+	});
+
+	it("updates the dialog description when update all is toggled", async () => {
+		renderOwnerContextMenu({ result: makeResult(), onRename: () => {} });
+
+		await openRenameDialog();
+		expect(await screen.findByText(/only update the owner for post/i)).toBeTruthy();
+		expect(screen.getByText("post_123")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("checkbox", { name: "Update all records for this owner" }));
+
+		expect(await screen.findByText(/^all records$/)).toBeTruthy();
+		expect(screen.getByText("old_owner")).toBeTruthy();
+		expect(screen.queryByText("post_123")).toBeNull();
 	});
 });

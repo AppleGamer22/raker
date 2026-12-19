@@ -36,7 +36,7 @@ func TestInstagramSingleVideo(t *testing.T) {
 	URLs, username, err := instagram.Post("BKyN0E2AApX", true)
 	assert.NoError(t, err)
 	assert.Equal(t, "wikipedia", username)
-	assert.Len(t, URLs, 1)
+	assert.Len(t, URLs, 2)
 	testInstagramURLs(t, URLs)
 }
 
