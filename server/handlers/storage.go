@@ -212,8 +212,9 @@ func (handler *storageHandler) Save(user db.User, media db.PostType, owner, file
 
 	directoryName := path.Dir(mediaPath)
 	if _, err := os.Stat(directoryName); err != nil {
-		const userGroupReadable = 0o660
-		if err := os.MkdirAll(directoryName, userGroupReadable); err != nil {
+		// 0o770: user+group can read, write and traverse (execute) the directory.
+		const userGroupReadWriteExec = 0o770
+		if err := os.MkdirAll(directoryName, userGroupReadWriteExec); err != nil {
 			return "", err
 		}
 	}
@@ -399,7 +400,7 @@ func (handler *storageHandler) LocationEXIF(user db.User, media db.PostType, own
 	return gpsInfo.Latitude.Decimal(), gpsInfo.Longitude.Decimal()
 }
 
-var imageFileTypeRegexp = regexp.MustCompile(`\.(jpe?g)|(webp)$`)
+var imageFileTypeRegexp = regexp.MustCompile(`\.jpe?g$|\.webp$`)
 
 func (handler *storageHandler) transformImage(user db.User, media db.PostType, owner, fileName string, transform func(image.Image) (image.Image, error)) error {
 	if !imageFileTypeRegexp.Match([]byte(fileName)) {
