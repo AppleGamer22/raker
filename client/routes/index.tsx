@@ -338,7 +338,7 @@ function SignInForm() {
 								disabled={beginSignInMutation.isPending || finishSignInMutation.isPending}
 								onClick={async () => {
 									try {
-										const beginRes = await beginSignInMutation.mutateAsync({ username: "" });
+										const beginRes = await beginSignInMutation.mutateAsync({});
 										const optionsJSON = JSON.parse(
 											beginRes.optionsJson,
 										) as PublicKeyCredentialRequestOptionsJSON;

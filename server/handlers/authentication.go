@@ -15,7 +15,6 @@ import (
 	"github.com/AppleGamer22/raker/server/buf/proto/raker/v1/passkey"
 	"github.com/AppleGamer22/raker/server/db"
 	"github.com/charmbracelet/log"
-	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -134,13 +133,15 @@ func (server *RakerServer) GetUserFromCookie(cookie *http.Cookie) (db.User, erro
 }
 
 func (server *RakerServer) GetUserFromHeader(header http.Header) (*db.User, error) {
-	cookies, err := http.ParseCookie(header.Get("Cookie"))
+	rawCookies := header.Get("Cookie")
+	if rawCookies == "" {
+		return nil, nil
+	}
+
+	cookies, err := http.ParseCookie(rawCookies)
 	if err != nil {
 		log.Error(err)
-		return nil, connect.NewError(
-			connect.CodeUnauthenticated,
-			errors.New("no token provided"),
-		)
+		return nil, nil
 	}
 
 	for _, cookie := range cookies {
@@ -148,7 +149,15 @@ func (server *RakerServer) GetUserFromHeader(header http.Header) (*db.User, erro
 			continue
 		}
 
-		user, err := server.GetUserFromCookie(cookie)
+		username, err := server.Authenticator.Parse(cookie.Value)
+		if err != nil {
+			log.Error(err)
+			// Treat an invalid or expired token as anonymous, so that
+			// optionally-authenticated procedures can still proceed.
+			return nil, nil
+		}
+
+		user, err := server.DBClient.UserGetByUsername(context.Background(), username)
 		if err != nil {
 			log.Error(err)
 			return nil, err
@@ -373,24 +382,8 @@ func (server *RakerServer) FinishSignUp(ctx context.Context, request *passkey.Fi
 
 // BeginSignIn implements [v1connect.RakerServerHandler].
 func (server *RakerServer) BeginSignIn(ctx context.Context, request *passkey.BeginSignInRequest) (*passkey.BeginSignInResponse, error) {
-	username := request.GetUsername()
-	var options *protocol.CredentialAssertion
-	var sessionData *webauthn.SessionData
-	var err error
-
-	if username != "" {
-		// Traditional non-discoverable flow with explicit username lookup
-		user, err := server.DBClient.UserGetByUsername(ctx, username)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeNotFound, errors.New("user not found"))
-		}
-		userEntity := &authenticator.UserEntity{ID: user.ID, Username: user.Username}
-		options, sessionData, err = server.WebAuthn.BeginLogin(userEntity)
-	} else {
-		// Discoverable/Passkey flow (allowCredentials will be empty)
-		options, sessionData, err = server.WebAuthn.BeginDiscoverableLogin()
-	}
-
+	// Discoverable/Passkey flow (allowCredentials will be empty)
+	options, sessionData, err := server.WebAuthn.BeginDiscoverableLogin()
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

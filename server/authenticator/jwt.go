@@ -23,6 +23,9 @@ func (a *Authenticator) Parse(tokenString string) (string, error) {
 	token, err := jwt.ParseWithClaims(tokenString, &jwtPayload{}, func(token *jwt.Token) (interface{}, error) {
 		return a.secret, nil
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
+	if err != nil || token == nil {
+		return "", err
+	}
 	if payload, ok := token.Claims.(*jwtPayload); ok && token.Valid {
 		return payload.Username, nil
 	} else {

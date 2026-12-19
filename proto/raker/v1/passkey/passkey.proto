@@ -21,7 +21,6 @@ message FinishSignUpRequest {
 }
 
 message BeginSignInRequest {
-  string username = 1;
 }
 
 message BeginSignInResponse {

@@ -7,8 +7,9 @@ require (
 	connectrpc.com/validate v0.9.0
 	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/HugoSmits86/nativewebp v1.3.0
-	    github.com/andybalholm/brotli v1.0.6
+	github.com/andybalholm/brotli v1.0.6
 	github.com/charmbracelet/log v1.0.1
+	github.com/descope/virtualwebauthn v1.0.5
 	github.com/disintegration/imaging v1.6.2
 	github.com/dsoprea/go-exif/v3 v3.0.1
 	github.com/dsoprea/go-jpeg-image-structure/v2 v2.0.0-20221012074422-4f3f7e934102

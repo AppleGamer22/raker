@@ -181,7 +181,6 @@ func (x *FinishSignUpRequest) GetResponseJson() string {
 
 type BeginSignInRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -214,13 +213,6 @@ func (x *BeginSignInRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use BeginSignInRequest.ProtoReflect.Descriptor instead.
 func (*BeginSignInRequest) Descriptor() ([]byte, []int) {
 	return file_raker_v1_passkey_passkey_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *BeginSignInRequest) GetUsername() string {
-	if x != nil {
-		return x.Username
-	}
-	return ""
 }
 
 type BeginSignInResponse struct {
@@ -446,9 +438,8 @@ const file_raker_v1_passkey_passkey_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
 	"\fpasskey_name\x18\x02 \x01(\tR\vpasskeyName\x12#\n" +
-	"\rresponse_json\x18\x03 \x01(\tR\fresponseJson\"0\n" +
-	"\x12BeginSignInRequest\x12\x1a\n" +
-	"\busername\x18\x01 \x01(\tR\busername\"W\n" +
+	"\rresponse_json\x18\x03 \x01(\tR\fresponseJson\"\x14\n" +
+	"\x12BeginSignInRequest\"W\n" +
 	"\x13BeginSignInResponse\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
