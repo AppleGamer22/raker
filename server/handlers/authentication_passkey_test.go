@@ -382,9 +382,8 @@ func TestPasskeyRegistrationAndSignIn(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
 	assert.NoError(t, mock.ExpectationsWereMet())
 
-	// A credential whose counter is behind the stored sign count is flagged
-	// as potentially cloned by go-webauthn, but only as a warning: the
-	// handler currently ignores it, so sign-in still succeeds.
+	// A credential whose counter is behind the stored sign count is treated
+	// as cloned and must be rejected.
 	credential.Counter = 1
 
 	resp, body = callRPC(t, baseURL, "/raker.v1.RakerServer/BeginSignIn", &passkey.BeginSignInRequest{})
@@ -410,15 +409,12 @@ func TestPasskeyRegistrationAndSignIn(t *testing.T) {
 			SignCount:       5,
 			Transports:      []string{"internal"},
 		}))
-	mock.ExpectExec("-- name: PasskeyUpdateSignCount").
-		WithArgs(credential.ID).
-		WillReturnResult(sqlmock.NewResult(0, 1))
 
 	resp, body = callRPC(t, baseURL, "/raker.v1.RakerServer/FinishSignIn", &passkey.FinishSignInRequest{
 		SessionId:    beginSignInRes.SessionId,
 		ResponseJson: assertionResponse,
 	})
-	require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+	requireConnectError(t, resp, body, connect.CodeInvalidArgument)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 

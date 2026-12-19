@@ -469,6 +469,14 @@ func (server *RakerServer) FinishSignIn(ctx context.Context, request *passkey.Fi
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("login failed: %w", err))
 	}
 
+	// go-webauthn only flags a signature counter regression as a warning
+	// instead of failing the ceremony, so reject replayed/cloned
+	// credentials here before updating the stored sign count.
+	if credential.Authenticator.CloneWarning {
+		log.Error("passkey signature counter regression", "user", loggedInUser.Username)
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("this passkey appears to be cloned"))
+	}
+
 	if err := server.DBClient.PasskeyUpdateSignCount(ctx, credential.ID); err != nil {
 		log.Error(err)
 		return nil, connect.NewError(connect.CodeInternal, err)
