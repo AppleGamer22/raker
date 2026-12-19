@@ -178,7 +178,7 @@ func parseRSCMedia(html string, defaultOwner string) (SnapchatHighlightResult, e
 func SnapchatHighlight(owner, highlight string) (SnapchatHighlightResult, []*http.Cookie, error) {
 	postURL := fmt.Sprintf("https://www.snapchat.com/@%s/highlight/%s", owner, highlight)
 
-	client := NewClient([]string{})
+	client := NewClientWithBrowserEncoding([]string{})
 
 	htmlRequest, err := http.NewRequest(http.MethodGet, postURL, nil)
 	if err != nil {
@@ -235,7 +235,7 @@ func SnapchatHighlight(owner, highlight string) (SnapchatHighlightResult, []*htt
 func SnapchatStory(owner string) (SnapchatHighlightResult, []*http.Cookie, error) {
 	postURL := fmt.Sprintf("https://www.snapchat.com/@%s", owner)
 
-	client := NewClient([]string{})
+	client := NewClientWithBrowserEncoding([]string{})
 
 	htmlRequest, err := http.NewRequest(http.MethodGet, postURL, nil)
 	if err != nil {

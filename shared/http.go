@@ -1,14 +1,21 @@
 package shared
 
 import (
+	"bytes"
+	"compress/flate"
+	"compress/gzip"
+	"compress/zlib"
 	"context"
 	"crypto/tls"
+	"io"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/andybalholm/brotli"
 	utls "github.com/refraction-networking/utls"
 )
 
@@ -36,6 +43,10 @@ func (c *utlsConn) ConnectionState() tls.ConnectionState {
 // BrowserHeaderRoundTripper injects browser-like headers into all requests
 type BrowserHeaderRoundTripper struct {
 	transport http.RoundTripper
+	// browserEncoding enables "Accept-Encoding: gzip, deflate, br" negotiation
+	// with transparent response decompression. Some hosts (e.g. Snapchat) refuse
+	// requests that only advertise gzip.
+	browserEncoding bool
 }
 
 func NewBrowserHeaderRoundTripper(transport http.RoundTripper) *BrowserHeaderRoundTripper {
@@ -43,6 +54,86 @@ func NewBrowserHeaderRoundTripper(transport http.RoundTripper) *BrowserHeaderRou
 		transport = http.DefaultTransport
 	}
 	return &BrowserHeaderRoundTripper{transport: transport}
+}
+
+// NewBrowserEncodingRoundTripper behaves like NewBrowserHeaderRoundTripper, but
+// additionally negotiates browser-like response compression and decompresses it.
+func NewBrowserEncodingRoundTripper(transport http.RoundTripper) *BrowserHeaderRoundTripper {
+	roundTripper := NewBrowserHeaderRoundTripper(transport)
+	roundTripper.browserEncoding = true
+	return roundTripper
+}
+
+// decompressedBody wraps a compressed response body with a decompressing reader,
+// closing both the decompressor (if applicable) and the underlying body.
+type decompressedBody struct {
+	body   io.ReadCloser
+	reader io.Reader
+}
+
+func (d *decompressedBody) Read(p []byte) (int, error) {
+	return d.reader.Read(p)
+}
+
+func (d *decompressedBody) Close() error {
+	if closer, ok := d.reader.(io.Closer); ok {
+		_ = closer.Close()
+	}
+	return d.body.Close()
+}
+
+// decompressResponseBody transparently decompresses gzip, brotli and deflate
+// response bodies. Setting Accept-Encoding manually disables net/http's
+// automatic decompression, so responses would otherwise arrive compressed.
+func decompressResponseBody(resp *http.Response) {
+	if resp.Body == nil {
+		return
+	}
+	switch resp.StatusCode {
+	case http.StatusNoContent, http.StatusNotModified:
+		return
+	}
+
+	var reader io.Reader
+	switch strings.ToLower(resp.Header.Get("Content-Encoding")) {
+	case "gzip":
+		gzipReader, err := gzip.NewReader(resp.Body)
+		if err != nil {
+			return
+		}
+		reader = gzipReader
+	case "br":
+		reader = brotli.NewReader(resp.Body)
+	case "deflate":
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			resp.Body = http.NoBody
+			return
+		}
+		zlibReader, err := zlib.NewReader(bytes.NewReader(body))
+		if err != nil {
+			// some servers send raw deflate without the zlib wrapper
+			flateReader := flate.NewReader(bytes.NewReader(body))
+			resp.Body = &decompressedBody{body: http.NoBody, reader: flateReader}
+			resp.Uncompressed = true
+			resp.Header.Del("Content-Encoding")
+			resp.Header.Del("Content-Length")
+			return
+		}
+		resp.Body = &decompressedBody{body: http.NoBody, reader: zlibReader}
+		resp.Uncompressed = true
+		resp.Header.Del("Content-Encoding")
+		resp.Header.Del("Content-Length")
+		return
+	default:
+		return
+	}
+
+	resp.Body = &decompressedBody{body: resp.Body, reader: reader}
+	resp.Uncompressed = true
+	resp.Header.Del("Content-Encoding")
+	resp.Header.Del("Content-Length")
 }
 
 // RoundTrip implements the http.RoundTripper interface by injecting browser headers
@@ -58,9 +149,9 @@ func (b *BrowserHeaderRoundTripper) RoundTrip(req *http.Request) (*http.Response
 	if req.Header.Get("Accept-Language") == "" {
 		req.Header.Set("Accept-Language", "en-GB,en;q=0.9")
 	}
-	// if req.Header.Get("Accept-Encoding") == "" {
-	// 	req.Header.Set("Accept-Encoding", "gzip, deflate, br")
-	// }
+	if b.browserEncoding && req.Header.Get("Accept-Encoding") == "" {
+		req.Header.Set("Accept-Encoding", "gzip, deflate, br")
+	}
 	if req.Header.Get("Sec-Fetch-Mode") == "" {
 		req.Header.Set("Sec-Fetch-Mode", "navigate")
 	}
@@ -87,18 +178,35 @@ func (b *BrowserHeaderRoundTripper) RoundTrip(req *http.Request) (*http.Response
 	if tr == nil {
 		tr = http.DefaultTransport
 	}
-	return tr.RoundTrip(req)
+	resp, err := tr.RoundTrip(req)
+	if err != nil {
+		return resp, err
+	}
+	if b.browserEncoding {
+		decompressResponseBody(resp)
+	}
+	return resp, nil
 }
 
 func NewClient(nextProtos []string) *http.Client {
 	jar, _ := cookiejar.New(nil)
-	if len(nextProtos) == 0 {
-		return NewClientWithJar(jar, []string{"h2", "http/1.1"})
-	}
-	return NewClientWithJar(jar, nextProtos)
+	return newClient(jar, nextProtos, false)
+}
+
+// NewClientWithBrowserEncoding returns a client that advertises
+// "Accept-Encoding: gzip, deflate, br" like a real browser and transparently
+// decompresses the responses. Some hosts (e.g. Snapchat) refuse requests that
+// only advertise gzip.
+func NewClientWithBrowserEncoding(nextProtos []string) *http.Client {
+	jar, _ := cookiejar.New(nil)
+	return newClient(jar, nextProtos, true)
 }
 
 func NewClientWithJar(jar *cookiejar.Jar, nextProtos []string) *http.Client {
+	return newClient(jar, nextProtos, false)
+}
+
+func newClient(jar *cookiejar.Jar, nextProtos []string, browserEncoding bool) *http.Client {
 	if len(nextProtos) == 0 {
 		nextProtos = []string{"h2", "http/1.1"}
 	}
@@ -167,9 +275,11 @@ func NewClientWithJar(jar *cookiejar.Jar, nextProtos []string) *http.Client {
 		},
 	}
 
+	roundTripper := NewBrowserHeaderRoundTripper(transport)
+	roundTripper.browserEncoding = browserEncoding
 	return &http.Client{
 		Jar:       jar,
 		Timeout:   30 * time.Second,
-		Transport: NewBrowserHeaderRoundTripper(transport),
+		Transport: roundTripper,
 	}
 }
