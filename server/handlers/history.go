@@ -109,6 +109,7 @@ func (server *RakerServer) SearchHistory(ctx context.Context, request *v1.Histor
 	if !request.OnlyWithCoordinates {
 		count, err = server.DBClient.HistoryCount(context.Background(), db.HistoryCountParams{
 			PostTypes:           postTypes,
+			Demo:                request.Demo,
 			Exclusive:           request.Exclusive,
 			Categories:          request.Categories,
 			UserCategories:      user.Categories,
@@ -138,6 +139,7 @@ func (server *RakerServer) SearchHistory(ctx context.Context, request *v1.Histor
 
 	histories, err := server.DBClient.HistoryGetPage(context.Background(), db.HistoryGetPageParams{
 		PostTypes:           postTypes,
+		Demo:                request.Demo,
 		Exclusive:           request.Exclusive,
 		Categories:          request.Categories,
 		UserCategories:      user.Categories,
@@ -184,6 +186,7 @@ func (server *RakerServer) SearchHistoryOwners(ctx context.Context, request *v1.
 
 	result, err := server.DBClient.HistoryOwners(ctx, db.HistoryOwnersParams{
 		PostTypes:           postTypes,
+		Demo:                request.Demo,
 		Exclusive:           request.Exclusive,
 		Categories:          request.Categories,
 		UserCategories:      user.Categories,

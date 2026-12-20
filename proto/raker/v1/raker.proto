@@ -111,6 +111,7 @@ message HistoryOwnersRequest {
   repeated PostType types = 7;
   optional google.protobuf.Timestamp from_date = 8;
   optional google.protobuf.Timestamp to_date = 9;
+  bool demo = 10;
 }
 
 message HistoryRequest {
@@ -123,6 +124,7 @@ message HistoryRequest {
   repeated PostType types = 7;
   optional google.protobuf.Timestamp from_date = 8;
   optional google.protobuf.Timestamp to_date = 9;
+  bool demo = 10;
 }
 
 message HistoryResponse {

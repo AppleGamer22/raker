@@ -211,12 +211,13 @@ FROM
 	Histories
 WHERE
 	post_type = ANY (sqlc.slice(post_types)::post_type[])
-	AND ((sqlc.arg(exclusive)::boolean
-			AND categories = COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]))
-		OR (NOT sqlc.arg(exclusive)::boolean
-			AND (categories && COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[])
-				OR (COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]) = COALESCE(sqlc.slice(user_categories)::text[], ARRAY[]::text[])
-					AND cardinality(categories) = 0))))
+	AND (sqlc.arg(demo)::boolean
+		OR ((sqlc.arg(exclusive)::boolean
+				AND categories = COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]))
+			OR (NOT sqlc.arg(exclusive)::boolean
+				AND (categories && COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[])
+					OR (COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]) = COALESCE(sqlc.slice(user_categories)::text[], ARRAY[]::text[])
+						AND cardinality(categories) = 0)))))
 	AND (cardinality(COALESCE(sqlc.slice(post_owners)::text[], ARRAY[]::text[])) = 0
 		OR EXISTS (
 			SELECT
@@ -252,12 +253,13 @@ FROM
 	Histories
 WHERE
 	post_type = ANY (sqlc.slice(post_types)::post_type[])
-	AND ((sqlc.arg(exclusive)::boolean
-			AND categories = COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]))
-		OR (NOT sqlc.arg(exclusive)::boolean
-			AND (categories && COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[])
-				OR (COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]) = COALESCE(sqlc.slice(user_categories)::text[], ARRAY[]::text[])
-					AND cardinality(categories) = 0))))
+	AND (sqlc.arg(demo)::boolean
+		OR ((sqlc.arg(exclusive)::boolean
+				AND categories = COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]))
+			OR (NOT sqlc.arg(exclusive)::boolean
+				AND (categories && COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[])
+					OR (COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]) = COALESCE(sqlc.slice(user_categories)::text[], ARRAY[]::text[])
+						AND cardinality(categories) = 0)))))
 	AND (cardinality(COALESCE(sqlc.slice(post_owners)::text[], ARRAY[]::text[])) = 0
 		OR EXISTS (
 			SELECT
@@ -287,12 +289,13 @@ FROM
 	Histories
 WHERE
 	post_type = ANY (sqlc.slice(post_types)::post_type[])
-	AND ((sqlc.arg(exclusive)::boolean
-			AND categories = COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]))
-		OR (NOT sqlc.arg(exclusive)::boolean
-			AND (categories && COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[])
-				OR (COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]) = COALESCE(sqlc.slice(user_categories)::text[], ARRAY[]::text[])
-					AND cardinality(categories) = 0))))
+	AND (sqlc.arg(demo)::boolean
+		OR ((sqlc.arg(exclusive)::boolean
+				AND categories = COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]))
+			OR (NOT sqlc.arg(exclusive)::boolean
+				AND (categories && COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[])
+					OR (COALESCE(sqlc.slice(categories)::text[], ARRAY[]::text[]) = COALESCE(sqlc.slice(user_categories)::text[], ARRAY[]::text[])
+						AND cardinality(categories) = 0)))))
 	AND post_owner LIKE FORMAT('%%%s%%', sqlc.arg(post_owner)::text)
 	AND (post_date >= sqlc.narg(from_date)::timestamptz
 			OR sqlc.narg(from_date) IS NULL)

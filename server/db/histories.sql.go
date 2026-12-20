@@ -221,32 +221,34 @@ FROM
 	Histories
 WHERE
 	post_type = ANY ($1::post_type[])
-	AND (($2::boolean
-			AND categories = COALESCE($3::text[], ARRAY[]::text[]))
-		OR (NOT $2::boolean
-			AND (categories && COALESCE($3::text[], ARRAY[]::text[])
-				OR (COALESCE($3::text[], ARRAY[]::text[]) = COALESCE($4::text[], ARRAY[]::text[])
-					AND cardinality(categories) = 0))))
-	AND (cardinality(COALESCE($5::text[], ARRAY[]::text[])) = 0
+	AND ($2::boolean
+		OR (($3::boolean
+				AND categories = COALESCE($4::text[], ARRAY[]::text[]))
+			OR (NOT $3::boolean
+				AND (categories && COALESCE($4::text[], ARRAY[]::text[])
+					OR (COALESCE($4::text[], ARRAY[]::text[]) = COALESCE($5::text[], ARRAY[]::text[])
+						AND cardinality(categories) = 0)))))
+	AND (cardinality(COALESCE($6::text[], ARRAY[]::text[])) = 0
 		OR EXISTS (
 			SELECT
 				1
 			FROM
-				unnest($5::text[]) AS owner_filter(OWNER)
+				unnest($6::text[]) AS owner_filter(OWNER)
 			WHERE
 				Histories.post_owner LIKE FORMAT('%%%s%%', owner_filter.owner)))
-	AND (post_date >= $6::timestamptz
-			OR $6 IS NULL)
-	AND (post_date <= $7::timestamptz
+	AND (post_date >= $7::timestamptz
 			OR $7 IS NULL)
-	AND username = $8::text
-	AND (NOT $9::boolean
-		OR ($9::boolean
+	AND (post_date <= $8::timestamptz
+			OR $8 IS NULL)
+	AND username = $9::text
+	AND (NOT $10::boolean
+		OR ($10::boolean
 			AND coordinates IS NOT NULL))
 `
 
 type HistoryCountParams struct {
 	PostTypes           []PostType   `json:"post_types"`
+	Demo                bool         `json:"demo"`
 	Exclusive           bool         `json:"exclusive"`
 	Categories          []string     `json:"categories"`
 	UserCategories      []string     `json:"user_categories"`
@@ -260,6 +262,7 @@ type HistoryCountParams struct {
 func (q *Queries) HistoryCount(ctx context.Context, arg HistoryCountParams) (int64, error) {
 	row := q.queryRow(ctx, q.historyCountStmt, historyCount,
 		pq.Array(arg.PostTypes),
+		arg.Demo,
 		arg.Exclusive,
 		pq.Array(arg.Categories),
 		pq.Array(arg.UserCategories),
@@ -411,36 +414,37 @@ FROM
 	Histories
 WHERE
 	post_type = ANY ($1::post_type[])
-	AND (($2::boolean
-			AND categories = COALESCE($3::text[], ARRAY[]::text[]))
-		OR (NOT $2::boolean
-			AND (categories && COALESCE($3::text[], ARRAY[]::text[])
-				OR (COALESCE($3::text[], ARRAY[]::text[]) = COALESCE($4::text[], ARRAY[]::text[])
-					AND cardinality(categories) = 0))))
-	AND (cardinality(COALESCE($5::text[], ARRAY[]::text[])) = 0
+	AND ($2::boolean
+		OR (($3::boolean
+				AND categories = COALESCE($4::text[], ARRAY[]::text[]))
+			OR (NOT $3::boolean
+				AND (categories && COALESCE($4::text[], ARRAY[]::text[])
+					OR (COALESCE($4::text[], ARRAY[]::text[]) = COALESCE($5::text[], ARRAY[]::text[])
+						AND cardinality(categories) = 0)))))
+	AND (cardinality(COALESCE($6::text[], ARRAY[]::text[])) = 0
 		OR EXISTS (
 			SELECT
 				1
 			FROM
-				unnest($5::text[]) AS owner_filter(OWNER)
+				unnest($6::text[]) AS owner_filter(OWNER)
 			WHERE
 				Histories.post_owner LIKE FORMAT('%%%s%%', owner_filter.owner)))
-	AND (post_date >= $6::timestamptz
-			OR $6 IS NULL)
-	AND (post_date <= $7::timestamptz
+	AND (post_date >= $7::timestamptz
 			OR $7 IS NULL)
-	AND username = $8::text
-	AND (NOT $9::boolean
-		OR ($9::boolean
+	AND (post_date <= $8::timestamptz
+			OR $8 IS NULL)
+	AND username = $9::text
+	AND (NOT $10::boolean
+		OR ($10::boolean
 			AND coordinates IS NOT NULL))
 ORDER BY
 	post_date DESC
-LIMIT CASE WHEN NOT $9::boolean THEN
-	$11::int
+LIMIT CASE WHEN NOT $10::boolean THEN
+	$12::int
 ELSE
 	NULL
-END OFFSET CASE WHEN NOT $9::boolean THEN
-	$10::int
+END OFFSET CASE WHEN NOT $10::boolean THEN
+	$11::int
 ELSE
 	0
 END
@@ -448,6 +452,7 @@ END
 
 type HistoryGetPageParams struct {
 	PostTypes           []PostType   `json:"post_types"`
+	Demo                bool         `json:"demo"`
 	Exclusive           bool         `json:"exclusive"`
 	Categories          []string     `json:"categories"`
 	UserCategories      []string     `json:"user_categories"`
@@ -465,6 +470,7 @@ type HistoryGetPageParams struct {
 func (q *Queries) HistoryGetPage(ctx context.Context, arg HistoryGetPageParams) ([]History, error) {
 	rows, err := q.query(ctx, q.historyGetPageStmt, historyGetPage,
 		pq.Array(arg.PostTypes),
+		arg.Demo,
 		arg.Exclusive,
 		pq.Array(arg.Categories),
 		pq.Array(arg.UserCategories),
@@ -519,25 +525,27 @@ FROM
 	Histories
 WHERE
 	post_type = ANY ($1::post_type[])
-	AND (($2::boolean
-			AND categories = COALESCE($3::text[], ARRAY[]::text[]))
-		OR (NOT $2::boolean
-			AND (categories && COALESCE($3::text[], ARRAY[]::text[])
-				OR (COALESCE($3::text[], ARRAY[]::text[]) = COALESCE($4::text[], ARRAY[]::text[])
-					AND cardinality(categories) = 0))))
-	AND post_owner LIKE FORMAT('%%%s%%', $5::text)
-	AND (post_date >= $6::timestamptz
-			OR $6 IS NULL)
-	AND (post_date <= $7::timestamptz
+	AND ($2::boolean
+		OR (($3::boolean
+				AND categories = COALESCE($4::text[], ARRAY[]::text[]))
+			OR (NOT $3::boolean
+				AND (categories && COALESCE($4::text[], ARRAY[]::text[])
+					OR (COALESCE($4::text[], ARRAY[]::text[]) = COALESCE($5::text[], ARRAY[]::text[])
+						AND cardinality(categories) = 0)))))
+	AND post_owner LIKE FORMAT('%%%s%%', $6::text)
+	AND (post_date >= $7::timestamptz
 			OR $7 IS NULL)
-	AND username = $8::text
-	AND (NOT $9::boolean
-		OR ($9::boolean
+	AND (post_date <= $8::timestamptz
+			OR $8 IS NULL)
+	AND username = $9::text
+	AND (NOT $10::boolean
+		OR ($10::boolean
 			AND coordinates IS NOT NULL))
 `
 
 type HistoryOwnersParams struct {
 	PostTypes           []PostType   `json:"post_types"`
+	Demo                bool         `json:"demo"`
 	Exclusive           bool         `json:"exclusive"`
 	Categories          []string     `json:"categories"`
 	UserCategories      []string     `json:"user_categories"`
@@ -556,6 +564,7 @@ type HistoryOwnersRow struct {
 func (q *Queries) HistoryOwners(ctx context.Context, arg HistoryOwnersParams) ([]HistoryOwnersRow, error) {
 	rows, err := q.query(ctx, q.historyOwnersStmt, historyOwners,
 		pq.Array(arg.PostTypes),
+		arg.Demo,
 		arg.Exclusive,
 		pq.Array(arg.Categories),
 		pq.Array(arg.UserCategories),

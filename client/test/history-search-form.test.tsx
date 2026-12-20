@@ -405,6 +405,7 @@ describe("HistorySearchForm", () => {
 				owners: [],
 				page: 1n,
 				pageSize: 30,
+				demo: false,
 			});
 
 			await waitFor(() => {
@@ -991,6 +992,7 @@ describe("HistorySearchForm", () => {
 				owners: [],
 				page: 1n,
 				pageSize: 30,
+				demo: true,
 			});
 
 			await waitFor(() => {

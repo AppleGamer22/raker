@@ -555,7 +555,7 @@ export function HistorySearchForm({
 	categories?: string[];
 	currentPage?: bigint;
 	pageSize?: number;
-	dates: DateRange;
+	dates: DateRange; 
 	autoSubmit?: boolean;
 	onlyWithCoordinates?: boolean;
 	setHistories?: Dispatch<SetStateAction<ScrapeResponse[]>>;
@@ -634,6 +634,7 @@ export function HistorySearchForm({
 				page: searchParams.page,
 				pageSize,
 				onlyWithCoordinates,
+				demo: isDemoMode,
 				fromDate: fromDate ? timestampFromDate(fromDate) : undefined,
 				toDate: toDate ? timestampFromDate(toDate) : undefined,
 			});
@@ -950,6 +951,7 @@ export function HistorySearchForm({
 																			types: form.getFieldValue("types"),
 																			owner: ownerSearchQuery,
 																			onlyWithCoordinates,
+																			demo: isDemoMode,
 																			fromDate: fromDate
 																				? timestampFromDate(fromDate)
 																				: undefined,
