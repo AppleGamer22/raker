@@ -68,6 +68,7 @@ import { ThreadsIcon } from "@/components/ui/svgs/threads";
 import { TikTokIcon } from "@/components/ui/svgs/tiktok";
 import { VSCOIcon } from "@/components/ui/svgs/vsco";
 import { Switch } from "@/components/ui/switch";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
 import { useUser } from "@/hooks/user-provider";
 import { formatDateOnly, timestampFormat, Toaster } from "@/lib/utils";
 import { defaultPostTypes, inPWA } from "@/lib/utils";
@@ -143,12 +144,42 @@ const historyFormSchema = z.object({
 type HistoryFormValues = z.infer<typeof historyFormSchema>;
 
 const postTypeOptions = [
-	{ id: "post-type-instagram", value: PostType.Instagram, label: "Post", Icon: InstagramIcon },
-	{ id: "post-type-highlight", value: PostType.Highlight, label: "Highlight", Icon: InstagramIcon },
-	{ id: "post-type-story", value: PostType.Story, label: "Story", Icon: InstagramIcon },
-	{ id: "post-type-threads", value: PostType.Threads, label: "Post", Icon: ThreadsIcon },
-	{ id: "post-type-tiktok", value: PostType.TikTok, label: "Post", Icon: TikTokIcon },
-	{ id: "post-type-snapchat", value: PostType.Snapchat, label: "Highlight", Icon: SnapchatIcon },
+	{
+		id: "post-type-instagram",
+		value: PostType.Instagram,
+		label: "Post",
+		Icon: InstagramIcon,
+	},
+	{
+		id: "post-type-highlight",
+		value: PostType.Highlight,
+		label: "Highlight",
+		Icon: InstagramIcon,
+	},
+	{
+		id: "post-type-story",
+		value: PostType.Story,
+		label: "Story",
+		Icon: InstagramIcon,
+	},
+	{
+		id: "post-type-threads",
+		value: PostType.Threads,
+		label: "Post",
+		Icon: ThreadsIcon,
+	},
+	{
+		id: "post-type-tiktok",
+		value: PostType.TikTok,
+		label: "Post",
+		Icon: TikTokIcon,
+	},
+	{
+		id: "post-type-snapchat",
+		value: PostType.Snapchat,
+		label: "Highlight",
+		Icon: SnapchatIcon,
+	},
 	{ id: "post-type-vsco", value: PostType.VSCO, label: "Post", Icon: VSCOIcon },
 ] as const;
 
@@ -404,6 +435,7 @@ export function HistoryCard({
 	linkTarget: string | undefined;
 }) {
 	const { categories: availableCategories } = useUser();
+	const { isDemoMode } = useDemoMode();
 	const [result, setResult] = useState(history);
 	const [open, setOpen] = useState(false);
 
@@ -413,50 +445,52 @@ export function HistoryCard({
 				<div className="flex max-w-full flex-wrap items-center gap-x-1 gap-y-1 leading-none">
 					<ResultHeader result={history} categories={availableCategories} exclusive={exclusive} showPost />
 					<label className="basis-full">{timestampFormat(history.postDate!)}</label>
-					<span className="inline-flex flex-wrap items-center gap-1">
-						{result.categories.map((category) => (
-							<Badge
-								key={`category-${history.postType}-${history.postOwner}-${history.post}-${category}`}
-								variant="secondary"
-							>
-								<Link
-									to="/history"
-									search={{
-										categories: [category],
-										exclusive: exclusive,
-										page: 1n,
-										owners: [],
-										from: undefined,
-										types: defaultPostTypes,
-									}}
-									target={linkTarget}
-								>
-									{category}
-								</Link>
-							</Badge>
-						))}
-						<Sheet open={open} onOpenChange={setOpen}>
-							<SheetTrigger>
+					{!isDemoMode && (
+						<span className="inline-flex flex-wrap items-center gap-1">
+							{result.categories.map((category) => (
 								<Badge
-									className="cursor-pointer hover:bg-secondary/80"
+									key={`category-${history.postType}-${history.postOwner}-${history.post}-${category}`}
 									variant="secondary"
-									onClick={() => setOpen(true)}
 								>
-									<EllipsisIcon />
+									<Link
+										to="/history"
+										search={{
+											categories: [category],
+											exclusive: exclusive,
+											page: 1n,
+											owners: [],
+											from: undefined,
+											types: defaultPostTypes,
+										}}
+										target={linkTarget}
+									>
+										{category}
+									</Link>
 								</Badge>
-							</SheetTrigger>
-							<SheetContent side="bottom">
-								<EditHistoryCategoriesForm
-									availableCategories={availableCategories}
-									result={result}
-									setResult={(result) => {
-										setResult(result);
-										setOpen(false);
-									}}
-								/>
-							</SheetContent>
-						</Sheet>
-					</span>
+							))}
+							<Sheet open={open} onOpenChange={setOpen}>
+								<SheetTrigger>
+									<Badge
+										className="cursor-pointer hover:bg-secondary/80"
+										variant="secondary"
+										onClick={() => setOpen(true)}
+									>
+										<EllipsisIcon />
+									</Badge>
+								</SheetTrigger>
+								<SheetContent side="bottom">
+									<EditHistoryCategoriesForm
+										availableCategories={availableCategories}
+										result={result}
+										setResult={(result) => {
+											setResult(result);
+											setOpen(false);
+										}}
+									/>
+								</SheetContent>
+							</Sheet>
+						</span>
+					)}
 				</div>
 			</CardHeader>
 			<CardContent>
@@ -547,6 +581,7 @@ export function HistorySearchForm({
 	}) => void;
 }) {
 	const { username, isCategoriesPending, categories: availableCategories } = useUser();
+	const { isDemoMode } = useDemoMode();
 
 	const ownersMutation = useMutation(searchHistoryOwners);
 	const searchHistoryMutation = useMutation(searchHistory);
@@ -687,38 +722,35 @@ export function HistorySearchForm({
 				<form.Subscribe selector={(state) => state.values}>
 					{({ types, exclusive, categories, dates }) => (
 						<CollapsibleTrigger className="w-full rounded-md border px-3 py-2 text-left hover:bg-muted/40">
-							{(dates.from !== undefined || dates.to !== undefined) && (
-								<div className="flex flex-wrap items-center gap-2">
-									{dates.from !== undefined &&
-										dates.to !== undefined &&
-										formatDateOnly(dates.from) === formatDateOnly(dates.to) && (
-											<label>
-												On <Badge variant="secondary">{formatDateOnly(dates.from)}</Badge>
-											</label>
-										)}
-									{dates.from !== undefined &&
-										dates.to !== undefined &&
-										formatDateOnly(dates.from) !== formatDateOnly(dates.to) && (
-											<label>
-												From <Badge variant="secondary">{formatDateOnly(dates.from)}</Badge> to{" "}
-												<Badge variant="secondary">{formatDateOnly(dates.to)}</Badge>
-											</label>
-										)}
-									{dates.from !== undefined && dates.to === undefined && (
+							<div className="flex flex-wrap items-center gap-2">
+								{dates.from === undefined && dates.to === undefined && <label>All Dates</label>}
+								{dates.from !== undefined &&
+									dates.to !== undefined &&
+									formatDateOnly(dates.from) === formatDateOnly(dates.to) && (
 										<label>
-											From <Badge variant="secondary">{formatDateOnly(dates.from)}</Badge>
+											On <Badge variant="secondary">{formatDateOnly(dates.from)}</Badge>
 										</label>
 									)}
-									{dates.to !== undefined && dates.from === undefined && (
+								{dates.from !== undefined &&
+									dates.to !== undefined &&
+									formatDateOnly(dates.from) !== formatDateOnly(dates.to) && (
 										<label>
-											To <Badge variant="secondary">{formatDateOnly(dates.to)}</Badge>
+											From <Badge variant="secondary">{formatDateOnly(dates.from)}</Badge> to{" "}
+											<Badge variant="secondary">{formatDateOnly(dates.to)}</Badge>
 										</label>
 									)}
-								</div>
-							)}
-							{(dates.from !== undefined || dates.to !== undefined) && availablePostTypes.length >= 1 && (
-								<Separator className="my-2" />
-							)}
+								{dates.from !== undefined && dates.to === undefined && (
+									<label>
+										From <Badge variant="secondary">{formatDateOnly(dates.from)}</Badge>
+									</label>
+								)}
+								{dates.to !== undefined && dates.from === undefined && (
+									<label>
+										To <Badge variant="secondary">{formatDateOnly(dates.to)}</Badge>
+									</label>
+								)}
+							</div>
+							{(availablePostTypes.length > 1 || !isDemoMode) && <Separator className="my-2" />}
 							{availablePostTypes.length > 1 && (
 								<div className="flex flex-wrap items-center gap-2">
 									{types.length > 0 ? (
@@ -734,25 +766,27 @@ export function HistorySearchForm({
 									)}
 								</div>
 							)}
-							{availablePostTypes.length > 1 && availableCategories.length > 1 && (
+							{!isDemoMode && availablePostTypes.length > 1 && availableCategories.length > 1 && (
 								<Separator className="my-2" />
 							)}
-							<div className="flex flex-wrap items-center gap-2">
-								<Badge variant={exclusive ? "default" : "outline"}>
-									Exclusive: {exclusive ? "On" : "Off"}
-								</Badge>
-								{categories.length > 0 ? (
-									availableCategories
-										.filter((category) => categories.includes(category))
-										.map((category, index) => (
-											<Badge key={`category-summary-${category}-${index}`} variant="default">
-												{category}
-											</Badge>
-										))
-								) : (
-									<Badge variant="ghost">No categories selected</Badge>
-								)}
-							</div>
+							{!isDemoMode && (
+								<div className="flex flex-wrap items-center gap-2">
+									<Badge variant={exclusive ? "default" : "outline"}>
+										Exclusive: {exclusive ? "On" : "Off"}
+									</Badge>
+									{categories.length > 0 ? (
+										availableCategories
+											.filter((category) => categories.includes(category))
+											.map((category, index) => (
+												<Badge key={`category-summary-${category}-${index}`} variant="default">
+													{category}
+												</Badge>
+											))
+									) : (
+										<Badge variant="ghost">No categories selected</Badge>
+									)}
+								</div>
+							)}
 						</CollapsibleTrigger>
 					)}
 				</form.Subscribe>
@@ -768,7 +802,9 @@ export function HistorySearchForm({
 							/>
 						)}
 					</form.Field>
-					<Separator className="my-2" />
+					{(availablePostTypes.length > 1 || availableCategories.length > 1) && (
+						<Separator className="my-2" />
+					)}
 					<form.Field name="types" mode="array">
 						{(typesField) => (
 							<HistoryPostTypeForm

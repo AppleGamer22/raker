@@ -23,6 +23,7 @@ import {
 	type UserCategoriesResponse,
 } from "@/buf/raker/v1/raker_pb";
 import { Toaster } from "@/components/ui/toast";
+import { DemoModeProvider } from "@/hooks/demo-mode-provider";
 import { UserProvider } from "@/hooks/user-provider";
 import { formatDateOnly } from "@/lib/utils";
 import { HistorySearchForm } from "@/routes/history";
@@ -235,8 +236,10 @@ type SearchFormProps = Partial<ComponentProps<typeof HistorySearchForm>>;
 function renderHistorySearchForm(
 	props: SearchFormProps = {},
 	serverOptions: Parameters<typeof createMockServer>[0] = {},
+	{ demoMode = false }: { demoMode?: boolean } = {},
 ) {
 	setAuthCookie("tester");
+	localStorage.setItem("raker-ui-demo-mode", demoMode ? "true" : "false");
 	const server = createMockServer(serverOptions);
 	const queryClient = new QueryClient({
 		defaultOptions: {
@@ -291,10 +294,12 @@ function renderHistorySearchForm(
 	const view = render(
 		<TransportProvider transport={server.transport}>
 			<QueryClientProvider client={queryClient}>
-				<UserProvider>
-					<Harness formProps={props} />
-					<Toaster />
-				</UserProvider>
+				<DemoModeProvider>
+					<UserProvider>
+						<Harness formProps={props} />
+						<Toaster />
+					</UserProvider>
+				</DemoModeProvider>
 			</QueryClientProvider>
 		</TransportProvider>,
 	);
@@ -312,10 +317,12 @@ function renderHistorySearchForm(
 			view.rerender(
 				<TransportProvider transport={server.transport}>
 					<QueryClientProvider client={queryClient}>
-						<UserProvider>
-							<Harness formProps={nextProps} />
-							<Toaster />
-						</UserProvider>
+						<DemoModeProvider>
+							<UserProvider>
+								<Harness formProps={nextProps} />
+								<Toaster />
+							</UserProvider>
+						</DemoModeProvider>
 					</QueryClientProvider>
 				</TransportProvider>,
 			);
@@ -955,6 +962,46 @@ describe("HistorySearchForm", () => {
 			} finally {
 				consoleErrorSpy.mockRestore();
 			}
+		});
+	});
+
+	describe("demo mode", () => {
+		it("hides categories UI and skips the getUserCategories request", async () => {
+			const { getUserCategoriesSpy } = renderHistorySearchForm({ autoSubmit: false }, {}, { demoMode: true });
+
+			expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
+			expect(getUserCategoriesSpy).not.toHaveBeenCalled();
+			expect(screen.queryByText("Post Categories")).toBeNull();
+			expect(screen.queryByText("No categories selected")).toBeNull();
+
+			const trigger = document.querySelector('[data-slot="collapsible-trigger"]');
+			expect(trigger?.textContent).not.toContain("Exclusive");
+		});
+
+		it("still auto-submits searches without a category filter", async () => {
+			const { searchHistorySpy } = renderHistorySearchForm({ autoSubmit: true }, {}, { demoMode: true });
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			});
+
+			expect(searchHistorySpy.mock.calls[0]?.[0]).toMatchObject({
+				exclusive: false,
+				categories: [],
+				owners: [],
+				page: 1n,
+				pageSize: 30,
+			});
+
+			await waitFor(() => {
+				expect(screen.getByTestId("total-count").textContent).toBe("4");
+			});
+			expect(screen.getAllByTestId("result-item").map((el) => el.textContent)).toEqual([
+				"alice_ig:ig-post-1",
+				"alice_ig:story-post-2",
+				"bob_tt:tt-post-3",
+				"alicia_th:threads-post-4",
+			]);
 		});
 	});
 });

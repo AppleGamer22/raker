@@ -92,10 +92,10 @@ export default defineConfig(({ command }) => {
 			sourcemap: true,
 			outDir: "vdist",
 		},
-    dev: {
-      sourcemap: {
-        css: true,
-      },
+		dev: {
+			sourcemap: {
+				css: true,
+			},
 		},
 	};
 });

@@ -10,6 +10,7 @@ import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 
 import { Toaster } from "@/components/ui/toast";
+import { DemoModeProvider } from "@/hooks/demo-mode-provider";
 import { ThemeProvider } from "@/hooks/theme-provider";
 import { UserProvider } from "@/hooks/user-provider";
 
@@ -22,29 +23,31 @@ if (!rootElement || !rootElement.innerHTML) {
 	root.render(
 		<StrictMode>
 			<ThemeProvider storageKey="raker-ui-theme">
-				<TransportProvider transport={transport}>
-					<QueryClientProvider client={queryClient}>
-						<UserProvider>
-							<RouterProvider router={router} />
-						</UserProvider>
-						<TanStackDevtools
-							config={{
-								position: "top-right",
-							}}
-							plugins={[
-								{
-									name: "TanStack Router",
-									render: <TanStackRouterDevtoolsPanel router={router} />,
-								},
-								{
-									name: "TanStack Query",
-									render: <ReactQueryDevtoolsPanel client={queryClient} />,
-								},
-							]}
-						/>
-					</QueryClientProvider>
-				</TransportProvider>
-				<Toaster />
+				<DemoModeProvider>
+					<TransportProvider transport={transport}>
+						<QueryClientProvider client={queryClient}>
+							<UserProvider>
+								<RouterProvider router={router} />
+							</UserProvider>
+							<TanStackDevtools
+								config={{
+									position: "top-right",
+								}}
+								plugins={[
+									{
+										name: "TanStack Router",
+										render: <TanStackRouterDevtoolsPanel router={router} />,
+									},
+									{
+										name: "TanStack Query",
+										render: <ReactQueryDevtoolsPanel client={queryClient} />,
+									},
+								]}
+							/>
+						</QueryClientProvider>
+					</TransportProvider>
+					<Toaster />
+				</DemoModeProvider>
 			</ThemeProvider>
 		</StrictMode>,
 	);

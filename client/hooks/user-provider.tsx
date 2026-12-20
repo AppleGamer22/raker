@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { getUserCategories } from "@/buf/raker/v1/raker-RakerServer_connectquery";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
 
 type UserProviderState = {
 	username: string | null;
@@ -87,10 +88,12 @@ function readUsernameFromJwtCookie(): string | null {
 export function UserProvider({ children }: { children: ReactNode }) {
 	const [username] = useState<string | null>(() => readUsernameFromJwtCookie());
 	const [shouldRefetchCategories, setShouldRefetchCategories] = useState(false);
+	const { isDemoMode } = useDemoMode();
 	const categoriesQuery = useQuery(
 		getUserCategories,
 		{},
 		{
+			enabled: !isDemoMode,
 			staleTime: Infinity,
 			gcTime: Infinity,
 			refetchOnMount: false,
@@ -101,7 +104,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
 	);
 
 	const refetchCategoriesIfRequested = useCallback(async () => {
-		if (!shouldRefetchCategories) {
+		if (!shouldRefetchCategories || isDemoMode) {
 			return;
 		}
 
@@ -110,15 +113,15 @@ export function UserProvider({ children }: { children: ReactNode }) {
 		} finally {
 			setShouldRefetchCategories(false);
 		}
-	}, [categoriesQuery, shouldRefetchCategories]);
+	}, [categoriesQuery, isDemoMode, shouldRefetchCategories]);
 
 	return (
 		<UserProviderContext.Provider
 			value={{
 				username,
-				categories: categoriesQuery.data?.categories ?? [],
-				categoriesError: categoriesQuery.isError ? categoriesQuery.error.message : null,
-				isCategoriesPending: categoriesQuery.isPending,
+				categories: isDemoMode ? [] : (categoriesQuery.data?.categories ?? []),
+				categoriesError: isDemoMode ? null : categoriesQuery.isError ? categoriesQuery.error.message : null,
+				isCategoriesPending: isDemoMode ? false : categoriesQuery.isPending,
 				setShouldRefetchCategories,
 				refetchCategoriesIfRequested,
 			}}

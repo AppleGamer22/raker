@@ -32,10 +32,11 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { useTheme } from "@/hooks/theme-provider";
 import { useConfirmationDialog } from "@/hooks/use-confirmation-dialog";
 import { useUser } from "@/hooks/user-provider";
 import { Toaster } from "@/lib/utils";
-import { useTheme } from "@/hooks/theme-provider";
 // import { createRootRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({ component: AuthPage, ssr: false });
@@ -123,7 +124,9 @@ function PasskeysForm() {
 		const [name, setName] = useState(passkey.name);
 		const { computedTheme } = useTheme();
 
-		const aaguid = Array.from(passkey.aaguid, (b) => b.toString(16).padStart(2, "0")).join("").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+		const aaguid = Array.from(passkey.aaguid, (b) => b.toString(16).padStart(2, "0"))
+			.join("")
+			.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 
 		useEffect(() => {
 			setName(passkey.name);
@@ -682,11 +685,16 @@ function Categories() {
 
 // oxlint-disable-next-line no-unused-vars
 function SignedIn() {
+	const { isDemoMode } = useDemoMode();
 	return (
 		<>
 			<CardContent>
-				<Categories />
-				<Separator className="my-3" />
+				{!isDemoMode && (
+					<>
+						<Categories />
+						<Separator className="my-3" />
+					</>
+				)}
 				<PasskeysForm />
 				<Separator className="my-3" />
 				<UpdateForm />
