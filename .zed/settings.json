@@ -1,0 +1,68 @@
+{
+	"file_scan_exclusions": ["**/routeTree.gen.ts", "..."],
+	"read_only_files": ["**/routeTree.gen.ts"],
+	"languages": {
+		"TypeScript": {
+			"format_on_save": "on",
+			"tab_size": 4,
+			"prettier": { "allowed": false },
+			"formatter": [{ "code_action": "source.fixAll.oxc" }, { "language_server": { "name": "oxfmt" } }]
+		},
+		"TSX": {
+			"format_on_save": "on",
+			"tab_size": 4,
+			"prettier": { "allowed": false },
+			"formatter": [{ "code_action": "source.fixAll.oxc" }, { "language_server": { "name": "oxfmt" } }]
+		},
+		"JavaScript": {
+			"format_on_save": "on",
+			"tab_size": 4,
+			"prettier": { "allowed": false },
+			"formatter": [{ "code_action": "source.fixAll.oxc" }, { "language_server": { "name": "oxfmt" } }]
+		},
+		"JSON": {
+			"format_on_save": "on",
+			"tab_size": 4,
+			"prettier": { "allowed": false },
+			"formatter": [{ "language_server": { "name": "oxfmt" } }]
+		},
+		"JSONC": {
+			"format_on_save": "on",
+			"tab_size": 4,
+			"prettier": { "allowed": false },
+			"formatter": [{ "language_server": { "name": "oxfmt" } }]
+		},
+		"CSS": {
+			"format_on_save": "on",
+			"tab_size": 4,
+			"prettier": { "allowed": false },
+			"formatter": [{ "language_server": { "name": "oxfmt" } }]
+		},
+		"YAML": {
+			"format_on_save": "on",
+			"tab_size": 2,
+			"formatter": "language_server"
+		},
+		"SQL": {
+			"format_on_save": "on",
+			"formatter": {
+				"external": {
+					"command": "pg_format",
+					"arguments": ["--config", ".pg_format"]
+				}
+			}
+		}
+	},
+	"lsp": {
+		"vtsls": {
+			"settings": {
+				"typescript": {
+					"preferences": { "importModuleSpecifier": "non-relative" }
+				},
+				"javascript": {
+					"preferences": { "importModuleSpecifier": "non-relative" }
+				}
+			}
+		}
+	}
+}

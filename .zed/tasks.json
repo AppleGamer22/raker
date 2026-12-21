@@ -13,5 +13,9 @@
 		"label": "Start Client",
 		"command": "npm start",
 		"use_new_terminal": true
+	},
+	{
+		"label": "Go Tests",
+		"command": "go clean -testcache && go test -v -race -timeout 180s ./server/..."
 	}
 ]
