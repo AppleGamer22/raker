@@ -19,7 +19,7 @@
 		"@mediapipe/tasks-vision": "^1.4.0",
 		"@simplewebauthn/browser": "^14.2.0",
 		"@tailwindcss/vite": "^4.3.5",
-		"@tanstack/react-devtools": "^0.10.15",
+		"@tanstack/react-devtools": "^0.10.17",
 		"@tanstack/react-form": "^1.33.6",
 		"@tanstack/react-query": "^5.108.8",
 		"@tanstack/react-query-devtools": "^5.108.9",
