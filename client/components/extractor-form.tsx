@@ -89,10 +89,14 @@ export function useExtractorForm<
 						currentResult = await extractorMutation.mutateAsync(buildMutationArgs(value));
 
 						if (isSuccess(currentResult)) {
+							const nextSearch = buildSearch(value, currentResult);
 							setResult(currentResult);
+							for (const [key,		 searchValue] of Object.entries(nextSearch)) {
+								form.setFieldValue(key as never, searchValue as never);
+							}
 							toast.close();
 							await navigate({
-								search: buildSearch(value, currentResult) as never,
+								search: nextSearch as never,
 								replace: true,
 							});
 							break;
@@ -110,8 +114,16 @@ export function useExtractorForm<
 				try {
 					// Normal mode: single execution
 					const result = await extractorMutation.mutateAsync(buildMutationArgs(value));
+					const nextSearch = buildSearch(value, result);
 					setResult(result);
-					await navigate({ search: buildSearch(value, result) as never, replace: true });
+					// Commit the post-submit search values to the form fields (e.g. the
+					// story owner field follows the result's post ID). The route-search
+					// sync effect below is skipped while submitting, so this is what
+					// keeps the fields and the URL consistent after navigation.
+					for (const [key, searchValue] of Object.entries(nextSearch)) {
+						form.setFieldValue(key as never, searchValue as never);
+					}
+					await navigate({ search: nextSearch as never, replace: true });
 				} catch (err) {
 					Toaster.error(err as Error);
 				}
