@@ -430,7 +430,7 @@ function clamp(value: number, min: number, max: number) {
 	return Math.min(Math.max(value, min), max);
 }
 
-function clampRect(rect: CropRect, maxWidth: number, maxHeight: number): CropRect {
+export function clampRect(rect: CropRect, maxWidth: number, maxHeight: number): CropRect {
 	const left = Math.min(rect.x1, rect.x2);
 	const right = Math.max(rect.x1, rect.x2);
 	const top = Math.min(rect.y1, rect.y2);
@@ -447,7 +447,7 @@ function clampRect(rect: CropRect, maxWidth: number, maxHeight: number): CropRec
 	};
 }
 
-function clampRectPreserveSize(rect: CropRect, maxWidth: number, maxHeight: number): CropRect {
+export function clampRectPreserveSize(rect: CropRect, maxWidth: number, maxHeight: number): CropRect {
 	const left = Math.min(rect.x1, rect.x2);
 	const right = Math.max(rect.x1, rect.x2);
 	const top = Math.min(rect.y1, rect.y2);
@@ -464,7 +464,7 @@ function clampRectPreserveSize(rect: CropRect, maxWidth: number, maxHeight: numb
 	};
 }
 
-function displayToNatural(rect: CropRect, scaleX: number, scaleY: number): CropRect {
+export function displayToNatural(rect: CropRect, scaleX: number, scaleY: number): CropRect {
 	return {
 		x1: Math.round(rect.x1 * scaleX),
 		y1: Math.round(rect.y1 * scaleY),
@@ -473,7 +473,7 @@ function displayToNatural(rect: CropRect, scaleX: number, scaleY: number): CropR
 	};
 }
 
-function naturalToDisplay(rect: CropRect, scaleX: number, scaleY: number): CropRect {
+export function naturalToDisplay(rect: CropRect, scaleX: number, scaleY: number): CropRect {
 	return {
 		x1: rect.x1 / scaleX,
 		y1: rect.y1 / scaleY,
@@ -533,7 +533,7 @@ function handleStyle(handle: string): CSSProperties {
 	}
 }
 
-function CropPreview({
+export function CropPreview({
 	username,
 	file,
 	post: { postType, postOwner, post },
