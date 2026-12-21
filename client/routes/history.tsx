@@ -3,26 +3,17 @@ import { useMutation } from "@connectrpc/connect-query";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute, Link, stripSearchParams, useNavigate } from "@tanstack/react-router";
 import { endOfDay, startOfDay } from "date-fns";
-import { EllipsisIcon, SearchIcon } from "lucide-react";
-import {
-	Fragment,
-	useEffect,
-	useId,
-	useRef,
-	useState,
-	type Dispatch,
-	type ReactNode,
-	type SetStateAction,
-} from "react";
+import { EllipsisIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { DateRange } from "react-day-picker";
 import { z } from "zod";
 
-import { searchHistory, searchHistoryOwners } from "@/buf/raker/v1/raker-RakerServer_connectquery";
+import { searchHistory } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { PostType, type ScrapeResponse } from "@/buf/raker/v1/raker_pb";
 import { FilesCarousel } from "@/components/file-display";
+import { PostOwnerSearchField, type OwnerPostType } from "@/components/post-owner-search-field";
 import {
 	EditHistoryCategoriesForm,
-	PlatformIcon,
 	PostOwnerContextMenuContent,
 	PostTypeIconLabel,
 	ResultHeader,
@@ -33,23 +24,9 @@ import { DatePickerRange } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-	Combobox,
-	ComboboxChip,
-	ComboboxChips,
-	ComboboxChipsInput,
-	ComboboxContent,
-	ComboboxGroup,
-	ComboboxItem,
-	ComboboxLabel,
-	ComboboxList,
-	ComboboxValue,
-	useComboboxAnchor,
-} from "@/components/ui/combobox";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { FieldGroup, FieldLegend, Field, FieldSet, FieldLabel, FieldContent, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputGroupAddon } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import {
 	Pagination,
@@ -104,11 +81,6 @@ export const Route = createFileRoute("/history")({
 	},
 });
 
-type OwnerPostType = {
-	owner: string;
-	type: PostType | -1;
-};
-
 const historyFormSchema = z.object({
 	types: z.array(z.enum(PostType)),
 	exclusive: z.boolean(),
@@ -132,7 +104,6 @@ const historyFormSchema = z.object({
 				path: ["to"], // Attach the error message to the 'to' field
 			},
 		),
-	ownerSearchTerm: z.string(),
 	ownersSearchValue: z.array(
 		z.object({
 			owner: z.string(),
@@ -555,7 +526,7 @@ export function HistorySearchForm({
 	categories?: string[];
 	currentPage?: bigint;
 	pageSize?: number;
-	dates: DateRange; 
+	dates: DateRange;
 	autoSubmit?: boolean;
 	onlyWithCoordinates?: boolean;
 	setHistories?: Dispatch<SetStateAction<ScrapeResponse[]>>;
@@ -583,13 +554,10 @@ export function HistorySearchForm({
 	const { username, isCategoriesPending, categories: availableCategories } = useUser();
 	const { isDemoMode } = useDemoMode();
 
-	const ownersMutation = useMutation(searchHistoryOwners);
 	const searchHistoryMutation = useMutation(searchHistory);
 
 	const [isOpen, setIsOpen] = useState(false);
-	const [ownersSearchOptions, setOwnersSearchOptions] = useState<OwnerPostType[]>(owners ?? []);
 
-	const anchor = useComboboxAnchor();
 	const lastExecutedSearch = useRef<string>("");
 
 	const executeSearch = async (searchParams: {
@@ -656,7 +624,6 @@ export function HistorySearchForm({
 			types: types.filter((type) => availablePostTypes.includes(type)),
 			exclusive,
 			categories,
-			ownerSearchTerm: "",
 			ownersSearchValue: owners ?? [],
 			dates,
 		} as HistoryFormValues,
@@ -866,159 +833,35 @@ export function HistorySearchForm({
 				</CollapsibleContent>
 			</Collapsible>
 
-			<form.Field name="ownerSearchTerm">
-				{(searchField) => (
-					<form.Field name="ownersSearchValue">
-						{(ownersField) => {
-							const searchOptions = ownersSearchOptions.filter(
-								(item1) =>
-									item1.owner.includes(searchField.state.value) &&
-									ownersField.state.value.filter(
-										(item2) => item2.owner === item1.owner && item2.type === item1.type,
-									).length === 0,
-							);
-							const showTypedSearchQuery =
-								ownersField.state.value.filter(
-									({ owner, type }) => owner === searchField.state.value && type === -1,
-								).length === 0;
-							return (
-								<Combobox
-									multiple
-									items={
-										searchField.state.value.length > 0
-											? [searchField.state.value, ...ownersSearchOptions]
-											: ownersSearchOptions
+			<form.Field name="ownersSearchValue">
+				{(ownersField) => (
+					<PostOwnerSearchField
+						value={ownersField.state.value}
+						onChange={(next) => ownersField.handleChange(next)}
+						demo={isDemoMode}
+						getQueryContext={() => ({
+							categories: form.getFieldValue("categories"),
+							exclusive: form.getFieldValue("exclusive"),
+							types: form.getFieldValue("types"),
+							dates: form.getFieldValue("dates"),
+							onlyWithCoordinates,
+						})}
+						renderBadge={(item, chip) => (
+							<ContextMenu>
+								<ContextMenuTrigger>{chip}</ContextMenuTrigger>
+								<PostOwnerContextMenuContent
+									result={
+										{
+											postOwner: item.owner,
+											postType: item.type,
+										} as ScrapeResponse
 									}
-									value={ownersField.state.value}
-									onValueChange={(value) => {
-										if (value !== null) {
-											ownersField.handleChange(value);
-											searchField.handleChange("");
-										}
-									}}
-								>
-									<ComboboxChips className="my-2" ref={anchor}>
-										<ComboboxValue>
-											{(values: OwnerPostType[]) => (
-												<Fragment>
-													{values.map(({ owner, type }) => (
-														<ContextMenu key={`${owner}-${type}`}>
-															<ContextMenuTrigger>
-																<ComboboxChip key={`search-chip-${type}-${owner}`}>
-																	<PlatformIcon type={type} />
-																	{owner}
-																</ComboboxChip>
-															</ContextMenuTrigger>
-															<PostOwnerContextMenuContent
-																result={
-																	{
-																		postOwner: owner,
-																		postType: type,
-																	} as ScrapeResponse
-																}
-																categories={availableCategories}
-																exclusive={exclusive}
-															/>
-														</ContextMenu>
-													))}
-													<ComboboxChipsInput
-														placeholder="post owner search"
-														value={searchField.state.value}
-														onChange={async (e) => {
-															let ownerSearchQuery = e.target.value;
-															if (
-																searchField.state.value.substring(0, 4) !==
-																ownerSearchQuery.substring(0, 4)
-															) {
-																ownerSearchQuery = ownerSearchQuery.substring(0, 4);
-															}
-															searchField.handleChange(e.target.value);
-															if (ownerSearchQuery.length === 4) {
-																try {
-																	const dates = form.getFieldValue("dates");
-																	const fromDate = dates?.from
-																		? startOfDay(dates.from)
-																		: undefined;
-																	const toDate = dates?.to
-																		? endOfDay(dates.to)
-																		: undefined;
-
-																	const { owners } = await ownersMutation.mutateAsync(
-																		{
-																			categories:
-																				form.getFieldValue("categories"),
-																			exclusive: form.getFieldValue("exclusive"),
-																			types: form.getFieldValue("types"),
-																			owner: ownerSearchQuery,
-																			onlyWithCoordinates,
-																			demo: isDemoMode,
-																			fromDate: fromDate
-																				? timestampFromDate(fromDate)
-																				: undefined,
-																			toDate: toDate
-																				? timestampFromDate(toDate)
-																				: undefined,
-																		},
-																	);
-																	setOwnersSearchOptions(owners);
-																} catch (err) {
-																	Toaster.error(err as Error);
-																}
-															} else if (ownerSearchQuery.length === 0) {
-																setOwnersSearchOptions([]);
-															}
-														}}
-													/>
-													<InputGroupAddon>
-														<SearchIcon />
-													</InputGroupAddon>
-												</Fragment>
-											)}
-										</ComboboxValue>
-									</ComboboxChips>
-									{searchField.state.value.length > 0 &&
-									(showTypedSearchQuery || searchOptions.length > 0) ? (
-										<ComboboxContent>
-											<ComboboxList>
-												{showTypedSearchQuery && (
-													<ComboboxGroup>
-														<ComboboxLabel>Search Term</ComboboxLabel>
-														{
-															<ComboboxItem
-																key="search-term"
-																value={
-																	{
-																		owner: searchField.state.value,
-																		type: -1,
-																	} as OwnerPostType
-																}
-															>
-																{searchField.state.value}
-															</ComboboxItem>
-														}
-													</ComboboxGroup>
-												)}
-												{searchOptions.length > 0 && (
-													<ComboboxGroup>
-														<ComboboxLabel>Post Owners</ComboboxLabel>
-														{searchOptions.map((item) => (
-															<ComboboxItem
-																key={`search-${item.type}-${item.owner}`}
-																value={item}
-															>
-																<PlatformIcon type={item.type} />
-																{item.owner}
-															</ComboboxItem>
-														))}
-													</ComboboxGroup>
-												)}
-											</ComboboxList>
-										</ComboboxContent>
-									) : null}
-								</Combobox>
-							);
-						}}
-					</form.Field>
+									categories={availableCategories}
+									exclusive={exclusive}
+								/>
+							</ContextMenu>
+						)}
+					/>
 				)}
 			</form.Field>
 

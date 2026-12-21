@@ -2,6 +2,8 @@ import { useForm } from "@tanstack/react-form";
 import { PencilIcon } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 
+import type { PostType } from "@/buf/raker/v1/raker_pb";
+import { SinglePostOwnerSearchField, type OwnerSearchQueryContext } from "@/components/post-owner-search-field";
 import {
 	AlertDialog,
 	AlertDialogContent,
@@ -13,8 +15,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { defaultPostTypes } from "@/lib/utils";
 
 export interface EditPostOwnerResult {
 	postOwner: string;
@@ -28,6 +30,8 @@ interface EditPostOwnerParams {
 	defaultUpdateAll?: boolean;
 	cancelText?: string;
 	confirmText?: string;
+	ownerType?: PostType | -1;
+	ownerSearchContext?: OwnerSearchQueryContext;
 }
 
 interface EditPostOwnerRequest extends EditPostOwnerParams {
@@ -102,14 +106,22 @@ function EditPostOwnerDialogContent({ request }: { request: EditPostOwnerRequest
 					{(field) => (
 						<div className="space-y-2">
 							<Label htmlFor={field.name}>Post owner</Label>
-							<Input
-								id={field.name}
-								name={field.name}
+							<SinglePostOwnerSearchField
+								inputId={field.name}
+								inputName={field.name}
+								inputAutoFocus
 								value={field.state.value}
-								onBlur={field.handleBlur}
-								onChange={(e) => field.handleChange(e.target.value)}
+								onChange={(owner) => field.handleChange(owner)}
+								onInputBlur={field.handleBlur}
 								placeholder="Enter post owner..."
-								autoFocus
+								initialType={request.ownerType ?? -1}
+								getQueryContext={() => ({
+									categories: request.ownerSearchContext?.categories ?? [],
+									exclusive: request.ownerSearchContext?.exclusive ?? false,
+									types: request.ownerSearchContext?.types ?? defaultPostTypes,
+									dates: request.ownerSearchContext?.dates,
+									onlyWithCoordinates: request.ownerSearchContext?.onlyWithCoordinates ?? false,
+								})}
 							/>
 							{field.state.meta.isTouched && field.state.meta.errors.length > 0 && (
 								<p className="text-xs text-destructive">{field.state.meta.errors.join(", ")}</p>

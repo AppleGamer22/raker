@@ -3,13 +3,14 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	PostType,
 	RakerServer,
 	ScrapeResponseSchema,
+	type HistoryOwnersRequest,
 	type RenamePostOwnerRequest,
 	type ScrapeResponse,
 } from "@/buf/raker/v1/raker_pb";
@@ -32,9 +33,13 @@ vi.mock("@tanstack/react-router", async () => {
 function renderOwnerContextMenu({
 	result,
 	onRename,
+	owners = [],
+	onSearchOwners,
 }: {
 	result: ScrapeResponse;
 	onRename: (req: RenamePostOwnerRequest) => void;
+	owners?: { owner: string; type: PostType }[];
+	onSearchOwners?: (req: HistoryOwnersRequest) => void;
 }) {
 	const queryClient = new QueryClient({
 		defaultOptions: {
@@ -47,6 +52,10 @@ function renderOwnerContextMenu({
 			renamePostOwner(req) {
 				onRename(req);
 				return {};
+			},
+			searchHistoryOwners(req) {
+				onSearchOwners?.(req);
+				return { owners };
 			},
 		});
 	});
@@ -221,6 +230,9 @@ describe("PostOwnerContextMenuContent rename flow", () => {
 				renamePostOwner() {
 					throw new ConnectError("rename failed", Code.Internal);
 				},
+				searchHistoryOwners() {
+					return { owners: [] };
+				},
 			});
 		});
 
@@ -265,7 +277,15 @@ describe("PostOwnerContextMenuContent rename flow", () => {
 		fireEvent.contextMenu(screen.getByText("owner-badge"));
 		fireEvent.click(await screen.findByText("Rename Post Owner"));
 		const input = await screen.findByLabelText("Post owner");
-		fireEvent.change(input, { target: { value: "" } });
+		const removeBtn = document.querySelector<HTMLElement>('[data-slot="combobox-chip-remove"]');
+		if (!removeBtn) {
+			throw new Error("Combobox chip remove button not found");
+		}
+		fireEvent.click(removeBtn);
+
+		await waitFor(() => {
+			expect(document.querySelector('[data-slot="combobox-chip"]')).toBeNull();
+		});
 		fireEvent.blur(input);
 
 		const saveButton = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
@@ -323,5 +343,57 @@ describe("PostOwnerContextMenuContent rename flow", () => {
 		expect(await screen.findByText(/^all records$/)).toBeTruthy();
 		expect(screen.getByText("old_owner")).toBeTruthy();
 		expect(screen.queryByText("post_123")).toBeNull();
+	});
+
+	it("suggests existing owners for the result post type and renames to the picked suggestion", async () => {
+		const calls: RenamePostOwnerRequest[] = [];
+		const searchRequests: HistoryOwnersRequest[] = [];
+		const reloadSpy = stubReload();
+
+		renderOwnerContextMenu({
+			result: makeResult(),
+			onRename: (req) => calls.push(req),
+			owners: [{ owner: "suggested_owner", type: PostType.Instagram }],
+			onSearchOwners: (req) => searchRequests.push(req),
+		});
+
+		fireEvent.contextMenu(screen.getByText("owner-badge"));
+		fireEvent.click(await screen.findByText("Rename Post Owner"));
+		const input = await screen.findByLabelText("Post owner");
+		fireEvent.change(input, { target: { value: "sugg" } });
+		fireEvent.mouseDown(input);
+
+		await waitFor(() => {
+			expect(searchRequests).toHaveLength(1);
+		});
+		expect(searchRequests[0]).toMatchObject({
+			owner: "sugg",
+			types: [PostType.Instagram],
+			categories: [],
+			exclusive: false,
+		});
+
+		const popup = await screen.findByText("Post Owners");
+		const listContainer = popup.closest('[data-slot="combobox-list"]') as HTMLElement;
+		fireEvent.click(await within(listContainer).findByText("suggested_owner"));
+
+		await waitFor(() => {
+			expect(document.querySelector('[data-slot="combobox-chip"]')?.textContent).toContain("suggested_owner");
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+
+		await waitFor(() => {
+			expect(calls).toHaveLength(1);
+			expect(reloadSpy).toHaveBeenCalledTimes(1);
+		});
+		expect(calls[0]).toMatchObject({
+			type: PostType.Instagram,
+			oldOwner: "old_owner",
+			newOwner: "suggested_owner",
+			post: "post_123",
+			updateAll: false,
+		});
 	});
 });

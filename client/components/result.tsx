@@ -18,6 +18,9 @@ import z from "zod";
 import { removeFiles, renamePostOwner, updateCategories } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { PostType, type ScrapeResponse } from "@/buf/raker/v1/raker_pb";
 import { FileDisplay, FilesCarousel, FileSheet, postTypeString } from "@/components/file-display";
+import { PlatformIcon } from "@/components/post-owner-search-field";
+
+export { PlatformIcon };
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,25 +48,6 @@ import { useUser } from "@/hooks/user-provider";
 import { editFileTypesRegexp, timestampFormat, Toaster } from "@/lib/utils";
 import { cn, writeClipboard, defaultPostTypes, inPWA, uniqueArraysEqualAsSets } from "@/lib/utils";
 import { HistoryPostCategoryForm } from "@/routes/history";
-
-export function PlatformIcon({ type }: { type: PostType | -1 }) {
-	switch (type) {
-		case PostType.Instagram:
-		case PostType.Highlight:
-		case PostType.Story:
-			return <InstagramIcon className="w-4" />;
-		case PostType.Threads:
-			return <ThreadsIcon className="w-4" />;
-		case PostType.TikTok:
-			return <TikTokIcon className="w-4" />;
-		case PostType.Snapchat:
-			return <SnapchatIcon className="w-4" />;
-		case PostType.VSCO:
-			return <VSCOIcon className="w-4" />;
-		default:
-			return null;
-	}
-}
 
 export function ResultLink({ result, children }: { result: ScrapeResponse; children: ReactNode }) {
 	const target = inPWA() ? undefined : "_blank";
@@ -255,6 +239,12 @@ export function PostOwnerContextMenuContent({
 									const updated = await promptEdit({
 										initialPostOwner: result.postOwner,
 										post: result.post,
+										ownerType: result.postType,
+										ownerSearchContext: {
+											categories,
+											exclusive,
+											types: result.postType > -1 ? [result.postType] : defaultPostTypes,
+										},
 									});
 
 									// User canceled or unchanged

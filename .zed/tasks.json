@@ -15,7 +15,11 @@
 		"use_new_terminal": true
 	},
 	{
-		"label": "Go Tests",
-		"command": "go clean -testcache && go test -v -race -timeout 180s ./server/..."
+		"label": "Server Tests",
+		"command": "go test -race -count=1 ./server/... ./shared/..."
+	},
+	{
+		"label": "Client Tests",
+		"command": "npm test"
 	}
 ]

@@ -22,7 +22,7 @@ import {
 	type ScrapeResponse,
 	type UserCategoriesResponse,
 } from "@/buf/raker/v1/raker_pb";
-import { Toaster } from "@/components/ui/toast";
+import { toast, Toaster } from "@/components/ui/toast";
 import { DemoModeProvider } from "@/hooks/demo-mode-provider";
 import { UserProvider } from "@/hooks/user-provider";
 import { formatDateOnly } from "@/lib/utils";
@@ -838,6 +838,176 @@ describe("HistorySearchForm", () => {
 				expect(screen.getByTestId("total-count").textContent).toBe("1");
 			});
 			expect(screen.getAllByTestId("result-item").map((el) => el.textContent)).toEqual(["bob_tt:tt-post-3"]);
+		});
+
+		it("does not query owners below four characters and refetches only when the four-character prefix changes", async () => {
+			const { searchHistoryOwnersSpy, getUserCategoriesSpy } = renderHistorySearchForm({
+				autoSubmit: false,
+			});
+
+			await waitFor(() => {
+				expect(getUserCategoriesSpy).toHaveBeenCalledTimes(1);
+			});
+
+			const ownerInput = screen.getByPlaceholderText<HTMLInputElement>("post owner search");
+
+			typeInOwnerSearch(ownerInput, "a");
+			typeInOwnerSearch(ownerInput, "al");
+			typeInOwnerSearch(ownerInput, "ali");
+			expect(searchHistoryOwnersSpy).not.toHaveBeenCalled();
+			expect(await screen.findByText("Search Term")).toBeTruthy();
+
+			typeInOwnerSearch(ownerInput, "alic");
+			await waitFor(() => {
+				expect(searchHistoryOwnersSpy).toHaveBeenCalledTimes(1);
+			});
+			expect(searchHistoryOwnersSpy.mock.calls[0]?.[0].owner).toBe("alic");
+
+			// Typing past four characters with the same prefix does not refetch.
+			typeInOwnerSearch(ownerInput, "alice");
+			expect(searchHistoryOwnersSpy).toHaveBeenCalledTimes(1);
+
+			// Changing the first four characters refetches with the truncated prefix.
+			typeInOwnerSearch(ownerInput, "xlice");
+			await waitFor(() => {
+				expect(searchHistoryOwnersSpy).toHaveBeenCalledTimes(2);
+			});
+			expect(searchHistoryOwnersSpy.mock.calls[1]?.[0].owner).toBe("xlic");
+		});
+
+		it("excludes an already-selected owner and type from suggestions but keeps the same owner on another type", async () => {
+			const { searchHistorySpy, searchHistoryOwnersSpy, getUserCategoriesSpy } = renderHistorySearchForm({
+				autoSubmit: false,
+			});
+
+			await waitFor(() => {
+				expect(getUserCategoriesSpy).toHaveBeenCalledTimes(1);
+			});
+
+			const ownerInput = screen.getByPlaceholderText<HTMLInputElement>("post owner search");
+			typeInOwnerSearch(ownerInput, "alic");
+
+			await waitFor(() => {
+				expect(searchHistoryOwnersSpy).toHaveBeenCalledTimes(1);
+			});
+
+			const popup = await screen.findByText("Post Owners");
+			const listContainer = popup.closest('[data-slot="combobox-list"]') as HTMLElement;
+			const aliceOptions = await within(listContainer).findAllByText("alice_ig");
+			expect(aliceOptions).toHaveLength(2);
+
+			fireEvent.click(aliceOptions[0]!);
+
+			await waitFor(() => {
+				expect(document.querySelectorAll('[data-slot="combobox-chip"]')).toHaveLength(1);
+			});
+
+			typeInOwnerSearch(ownerInput, "alic");
+			await waitFor(() => {
+				expect(searchHistoryOwnersSpy).toHaveBeenCalledTimes(2);
+			});
+
+			const secondPopup = await screen.findByText("Post Owners");
+			const secondListContainer = secondPopup.closest('[data-slot="combobox-list"]') as HTMLElement;
+			const remainingAliceOptions = await within(secondListContainer).findAllByText("alice_ig");
+			expect(remainingAliceOptions).toHaveLength(1);
+
+			fireEvent.click(remainingAliceOptions[0]!);
+
+			await waitFor(() => {
+				expect(document.querySelectorAll('[data-slot="combobox-chip"]')).toHaveLength(2);
+			});
+
+			submitSearchForm();
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			});
+			// Owner strings are sent to searchHistory without their types, even when duplicated.
+			expect(searchHistorySpy.mock.calls[0]?.[0].owners).toEqual(["alice_ig", "alice_ig"]);
+		});
+
+		it("shows an error toast when the owners query fails and still allows selecting the typed search term", async () => {
+			const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			const toastAddSpy = vi.spyOn(toast, "add");
+
+			try {
+				const { searchHistorySpy, searchHistoryOwnersSpy, getUserCategoriesSpy } = renderHistorySearchForm(
+					{ autoSubmit: false },
+					{
+						searchHistoryOwnersImpl: async () => {
+							throw new ConnectError("owners unavailable", Code.Internal);
+						},
+					},
+				);
+
+				await waitFor(() => {
+					expect(getUserCategoriesSpy).toHaveBeenCalledTimes(1);
+				});
+
+				const ownerInput = screen.getByPlaceholderText<HTMLInputElement>("post owner search");
+				typeInOwnerSearch(ownerInput, "bob_tt");
+
+				await waitFor(() => {
+					expect(searchHistoryOwnersSpy).toHaveBeenCalledTimes(1);
+					expect(toastAddSpy).toHaveBeenCalled();
+				});
+				expect(searchHistoryOwnersSpy.mock.calls[0]?.[0].owner).toBe("bob_");
+
+				const searchTermGroupLabel = await screen.findByText("Search Term");
+				const searchTermGroup = searchTermGroupLabel.closest('[data-slot="combobox-group"]') as HTMLElement;
+				fireEvent.click(within(searchTermGroup).getByText("bob_tt"));
+
+				await waitFor(() => {
+					expect(document.querySelector('[data-slot="combobox-chip"]')?.textContent).toContain("bob_tt");
+				});
+
+				submitSearchForm();
+
+				await waitFor(() => {
+					expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+				});
+				expect(searchHistorySpy.mock.calls[0]?.[0].owners).toEqual(["bob_tt"]);
+			} finally {
+				consoleErrorSpy.mockRestore();
+			}
+		});
+
+		it("renders owners supplied through props as removable chips", async () => {
+			const { searchHistorySpy, getUserCategoriesSpy } = renderHistorySearchForm({
+				autoSubmit: false,
+				owners: [
+					{ owner: "alice_ig", type: PostType.Instagram },
+					{ owner: "bob_tt", type: -1 },
+				],
+			});
+
+			await waitFor(() => {
+				expect(getUserCategoriesSpy).toHaveBeenCalledTimes(1);
+			});
+
+			const chips = document.querySelectorAll('[data-slot="combobox-chip"]');
+			expect(chips).toHaveLength(2);
+			expect(chips[0]?.textContent).toContain("alice_ig");
+			expect(chips[1]?.textContent).toContain("bob_tt");
+
+			const removeBtn = document.querySelector<HTMLElement>('[data-slot="combobox-chip-remove"]');
+			if (!removeBtn) {
+				throw new Error("Combobox chip remove button not found");
+			}
+			fireEvent.click(removeBtn);
+
+			await waitFor(() => {
+				expect(document.querySelectorAll('[data-slot="combobox-chip"]')).toHaveLength(1);
+				expect(document.querySelector('[data-slot="combobox-chip"]')?.textContent).toContain("bob_tt");
+			});
+
+			submitSearchForm();
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			});
+			expect(searchHistorySpy.mock.calls[0]?.[0].owners).toEqual(["bob_tt"]);
 		});
 	});
 
