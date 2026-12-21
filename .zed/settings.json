@@ -5,38 +5,110 @@
 		"TypeScript": {
 			"format_on_save": "on",
 			"tab_size": 4,
+			"hard_tabs": true,
 			"prettier": { "allowed": false },
-			"formatter": [{ "code_action": "source.fixAll.oxc" }, { "language_server": { "name": "oxfmt" } }]
+			"formatter": [
+				{ "code_action": "source.fixAll.oxc" },
+				{
+					"external": {
+						"command": "node_modules/oxfmt/bin/oxfmt",
+						"arguments": ["--stdin-filepath", "{buffer_path}"]
+					}
+				},
+				{ "language_server": { "name": "oxfmt" } }
+			]
 		},
 		"TSX": {
 			"format_on_save": "on",
 			"tab_size": 4,
+			"hard_tabs": true,
 			"prettier": { "allowed": false },
-			"formatter": [{ "code_action": "source.fixAll.oxc" }, { "language_server": { "name": "oxfmt" } }]
+			"formatter": [
+				{ "code_action": "source.fixAll.oxc" },
+				{
+					"external": {
+						"command": "node_modules/oxfmt/bin/oxfmt",
+						"arguments": ["--stdin-filepath", "{buffer_path}"]
+					}
+				},
+				{ "language_server": { "name": "oxfmt" } }
+			]
 		},
 		"JavaScript": {
 			"format_on_save": "on",
 			"tab_size": 4,
+			"hard_tabs": true,
 			"prettier": { "allowed": false },
-			"formatter": [{ "code_action": "source.fixAll.oxc" }, { "language_server": { "name": "oxfmt" } }]
+			"formatter": [
+				{ "code_action": "source.fixAll.oxc" },
+				{
+					"external": {
+						"command": "node_modules/oxfmt/bin/oxfmt",
+						"arguments": ["--stdin-filepath", "{buffer_path}"]
+					}
+				},
+				{ "language_server": { "name": "oxfmt" } }
+			]
 		},
 		"JSON": {
 			"format_on_save": "on",
 			"tab_size": 4,
+			"hard_tabs": true,
 			"prettier": { "allowed": false },
-			"formatter": [{ "language_server": { "name": "oxfmt" } }]
+			"formatter": [
+				{
+					"external": {
+						"command": "node_modules/oxfmt/bin/oxfmt",
+						"arguments": ["--stdin-filepath", "{buffer_path}"]
+					}
+				},
+				{ "language_server": { "name": "oxfmt" } }
+			]
 		},
 		"JSONC": {
 			"format_on_save": "on",
 			"tab_size": 4,
+			"hard_tabs": true,
 			"prettier": { "allowed": false },
-			"formatter": [{ "language_server": { "name": "oxfmt" } }]
+			"formatter": [
+				{
+					"external": {
+						"command": "node_modules/oxfmt/bin/oxfmt",
+						"arguments": ["--stdin-filepath", "{buffer_path}"]
+					}
+				},
+				{ "language_server": { "name": "oxfmt" } }
+			]
 		},
 		"CSS": {
 			"format_on_save": "on",
 			"tab_size": 4,
+			"hard_tabs": true,
 			"prettier": { "allowed": false },
-			"formatter": [{ "language_server": { "name": "oxfmt" } }]
+			"formatter": [
+				{
+					"external": {
+						"command": "node_modules/oxfmt/bin/oxfmt",
+						"arguments": ["--stdin-filepath", "{buffer_path}"]
+					}
+				},
+				{ "language_server": { "name": "oxfmt" } }
+			]
+		},
+		"HTML": {
+			"format_on_save": "on",
+			"tab_size": 4,
+			"hard_tabs": true,
+			"prettier": { "allowed": false },
+			"formatter": [
+				{
+					"external": {
+						"command": "node_modules/oxfmt/bin/oxfmt",
+						"arguments": ["--stdin-filepath", "{buffer_path}"]
+					}
+				},
+				{ "language_server": { "name": "oxfmt" } }
+			]
 		},
 		"YAML": {
 			"format_on_save": "on",
@@ -51,9 +123,33 @@
 					"arguments": ["--config", ".pg_format"]
 				}
 			}
+		},
+		"Go": {
+			"format_on_save": "on",
+			"tab_size": 4
+		},
+		"Go Mod": {
+			"format_on_save": "on",
+			"tab_size": 4
+		},
+		"Go Work": {
+			"format_on_save": "on",
+			"tab_size": 4
 		}
 	},
 	"lsp": {
+		"oxfmt": {
+			"binary": {
+				"path": "node_modules/oxfmt/bin/oxfmt",
+				"arguments": ["--lsp"]
+			}
+		},
+		"oxlint": {
+			"binary": {
+				"path": "node_modules/oxlint/bin/oxlint",
+				"arguments": ["--lsp"]
+			}
+		},
 		"vtsls": {
 			"settings": {
 				"typescript": {
