@@ -8,6 +8,7 @@ import {
 	ExtractorTextField,
 	useExtractorForm,
 } from "@/components/extractor-form";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
 
 const instagramSearchDefaults = {
 	post: "",
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/instagram")({
 function Instagram() {
 	const { post, incognito } = Route.useSearch();
 	const navigate = Route.useNavigate();
+	const { isDemoMode } = useDemoMode();
 	const { form, result, setResult, isPending } = useExtractorForm({
 		navigate,
 		search: { post, incognito },
@@ -41,7 +43,7 @@ function Instagram() {
 		},
 		mutation: scrapeInstagram,
 		autoSubmitWhen: ({ post }) => post.length > 0,
-		buildMutationArgs: ({ post, incognito }) => ({ post, incognito }),
+		buildMutationArgs: ({ post, incognito }) => ({ post, incognito, demo: isDemoMode }),
 		buildSearch: ({ post, incognito }) => ({ post, incognito }),
 	});
 

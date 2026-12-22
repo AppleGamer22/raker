@@ -37,7 +37,7 @@ func (server *RakerServer) ScrapeSnapchat(ctx context.Context, request *v1.Binar
 			Post:       history.Post,
 			PostDate:   timestamppb.New(history.PostDate),
 			Files:      history.Files,
-			Categories: history.Categories,
+			Categories: responseCategories(request.Demo, history.Categories),
 			Incognito:  history.Incognito,
 		}, nil
 	}
@@ -124,7 +124,7 @@ func (server *RakerServer) ScrapeSnapchat(ctx context.Context, request *v1.Binar
 		Post:       history.Post,
 		PostDate:   timestamppb.New(history.PostDate),
 		Files:      history.Files,
-		Categories: history.Categories,
+		Categories: responseCategories(request.Demo, history.Categories),
 		Incognito:  history.Incognito,
 	}, nil
 }

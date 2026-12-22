@@ -131,7 +131,7 @@ func (server *RakerServer) RemoveFiles(ctx context.Context, request *v1.RemoveFi
 	}
 
 	return &v1.ScrapeResponse{
-		Categories: result.Categories,
+		Categories: responseCategories(request.Demo, result.Categories),
 		PostDate:   timestamppb.New(result.PostDate),
 		PostType:   request.Type,
 		Files:      result.Files,

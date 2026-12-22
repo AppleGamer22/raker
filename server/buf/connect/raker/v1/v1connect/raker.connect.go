@@ -96,6 +96,8 @@ const (
 	// RakerServerRenamePostOwnerProcedure is the fully-qualified name of the RakerServer's
 	// RenamePostOwner RPC.
 	RakerServerRenamePostOwnerProcedure = "/raker.v1.RakerServer/RenamePostOwner"
+	// RakerServerGetHistoryProcedure is the fully-qualified name of the RakerServer's GetHistory RPC.
+	RakerServerGetHistoryProcedure = "/raker.v1.RakerServer/GetHistory"
 	// RakerServerSearchHistoryProcedure is the fully-qualified name of the RakerServer's SearchHistory
 	// RPC.
 	RakerServerSearchHistoryProcedure = "/raker.v1.RakerServer/SearchHistory"
@@ -135,6 +137,7 @@ type RakerServerClient interface {
 	RemoveFiles(context.Context, *v1.RemoveFilesRequest) (*v1.ScrapeResponse, error)
 	UpdateCategories(context.Context, *v1.UpdateCategoriesRequest) (*emptypb.Empty, error)
 	RenamePostOwner(context.Context, *v1.RenamePostOwnerRequest) (*emptypb.Empty, error)
+	GetHistory(context.Context, *v1.GetHistoryRequest) (*v1.ScrapeResponse, error)
 	SearchHistory(context.Context, *v1.HistoryRequest) (*v1.HistoryResponse, error)
 	SearchHistoryOwners(context.Context, *v1.HistoryOwnersRequest) (*v1.HistoryOwnersResponse, error)
 	CropFile(context.Context, *v1.CropFileRequest) (*emptypb.Empty, error)
@@ -285,6 +288,12 @@ func NewRakerServerClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(rakerServerMethods.ByName("RenamePostOwner")),
 			connect.WithClientOptions(opts...),
 		),
+		getHistory: connect.NewClient[v1.GetHistoryRequest, v1.ScrapeResponse](
+			httpClient,
+			baseURL+RakerServerGetHistoryProcedure,
+			connect.WithSchema(rakerServerMethods.ByName("GetHistory")),
+			connect.WithClientOptions(opts...),
+		),
 		searchHistory: connect.NewClient[v1.HistoryRequest, v1.HistoryResponse](
 			httpClient,
 			baseURL+RakerServerSearchHistoryProcedure,
@@ -342,6 +351,7 @@ type rakerServerClient struct {
 	removeFiles         *connect.Client[v1.RemoveFilesRequest, v1.ScrapeResponse]
 	updateCategories    *connect.Client[v1.UpdateCategoriesRequest, emptypb.Empty]
 	renamePostOwner     *connect.Client[v1.RenamePostOwnerRequest, emptypb.Empty]
+	getHistory          *connect.Client[v1.GetHistoryRequest, v1.ScrapeResponse]
 	searchHistory       *connect.Client[v1.HistoryRequest, v1.HistoryResponse]
 	searchHistoryOwners *connect.Client[v1.HistoryOwnersRequest, v1.HistoryOwnersResponse]
 	cropFile            *connect.Client[v1.CropFileRequest, emptypb.Empty]
@@ -547,6 +557,15 @@ func (c *rakerServerClient) RenamePostOwner(ctx context.Context, req *v1.RenameP
 	return nil, err
 }
 
+// GetHistory calls raker.v1.RakerServer.GetHistory.
+func (c *rakerServerClient) GetHistory(ctx context.Context, req *v1.GetHistoryRequest) (*v1.ScrapeResponse, error) {
+	response, err := c.getHistory.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // SearchHistory calls raker.v1.RakerServer.SearchHistory.
 func (c *rakerServerClient) SearchHistory(ctx context.Context, req *v1.HistoryRequest) (*v1.HistoryResponse, error) {
 	response, err := c.searchHistory.CallUnary(ctx, connect.NewRequest(req))
@@ -616,6 +635,7 @@ type RakerServerHandler interface {
 	RemoveFiles(context.Context, *v1.RemoveFilesRequest) (*v1.ScrapeResponse, error)
 	UpdateCategories(context.Context, *v1.UpdateCategoriesRequest) (*emptypb.Empty, error)
 	RenamePostOwner(context.Context, *v1.RenamePostOwnerRequest) (*emptypb.Empty, error)
+	GetHistory(context.Context, *v1.GetHistoryRequest) (*v1.ScrapeResponse, error)
 	SearchHistory(context.Context, *v1.HistoryRequest) (*v1.HistoryResponse, error)
 	SearchHistoryOwners(context.Context, *v1.HistoryOwnersRequest) (*v1.HistoryOwnersResponse, error)
 	CropFile(context.Context, *v1.CropFileRequest) (*emptypb.Empty, error)
@@ -762,6 +782,12 @@ func NewRakerServerHandler(svc RakerServerHandler, opts ...connect.HandlerOption
 		connect.WithSchema(rakerServerMethods.ByName("RenamePostOwner")),
 		connect.WithHandlerOptions(opts...),
 	)
+	rakerServerGetHistoryHandler := connect.NewUnaryHandlerSimple(
+		RakerServerGetHistoryProcedure,
+		svc.GetHistory,
+		connect.WithSchema(rakerServerMethods.ByName("GetHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
 	rakerServerSearchHistoryHandler := connect.NewUnaryHandlerSimple(
 		RakerServerSearchHistoryProcedure,
 		svc.SearchHistory,
@@ -838,6 +864,8 @@ func NewRakerServerHandler(svc RakerServerHandler, opts ...connect.HandlerOption
 			rakerServerUpdateCategoriesHandler.ServeHTTP(w, r)
 		case RakerServerRenamePostOwnerProcedure:
 			rakerServerRenamePostOwnerHandler.ServeHTTP(w, r)
+		case RakerServerGetHistoryProcedure:
+			rakerServerGetHistoryHandler.ServeHTTP(w, r)
 		case RakerServerSearchHistoryProcedure:
 			rakerServerSearchHistoryHandler.ServeHTTP(w, r)
 		case RakerServerSearchHistoryOwnersProcedure:
@@ -943,6 +971,10 @@ func (UnimplementedRakerServerHandler) UpdateCategories(context.Context, *v1.Upd
 
 func (UnimplementedRakerServerHandler) RenamePostOwner(context.Context, *v1.RenamePostOwnerRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raker.v1.RakerServer.RenamePostOwner is not implemented"))
+}
+
+func (UnimplementedRakerServerHandler) GetHistory(context.Context, *v1.GetHistoryRequest) (*v1.ScrapeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raker.v1.RakerServer.GetHistory is not implemented"))
 }
 
 func (UnimplementedRakerServerHandler) SearchHistory(context.Context, *v1.HistoryRequest) (*v1.HistoryResponse, error) {

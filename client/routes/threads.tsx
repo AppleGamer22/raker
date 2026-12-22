@@ -8,6 +8,7 @@ import {
 	ExtractorTextField,
 	useExtractorForm,
 } from "@/components/extractor-form";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
 
 const threadsSearchDefaults = {
 	owner: "",
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/threads")({
 function Threads() {
 	const { owner, post, incognito } = Route.useSearch();
 	const navigate = Route.useNavigate();
+	const { isDemoMode } = useDemoMode();
 	const { form, result, setResult, isPending } = useExtractorForm({
 		navigate,
 		search: { owner, post, incognito },
@@ -44,7 +46,7 @@ function Threads() {
 		},
 		mutation: scrapeThreads,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,
-		buildMutationArgs: ({ owner, post, incognito }) => ({ owner, post, incognito }),
+		buildMutationArgs: ({ owner, post, incognito }) => ({ owner, post, incognito, demo: isDemoMode }),
 		buildSearch: ({ owner, post, incognito }) => ({ owner, post, incognito }),
 	});
 

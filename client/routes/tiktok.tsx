@@ -8,6 +8,7 @@ import {
 	ExtractorTextField,
 	useExtractorForm,
 } from "@/components/extractor-form";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
 
 const tikTokSearchDefaults = {
 	owner: "",
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/tiktok")({
 function TikTok() {
 	const { owner, post, incognito } = Route.useSearch();
 	const navigate = Route.useNavigate();
+	const { isDemoMode } = useDemoMode();
 	const {
 		form,
 		result,
@@ -54,7 +56,7 @@ function TikTok() {
 		},
 		mutation: scrapeTikTok,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,
-		buildMutationArgs: ({ owner, post, incognito }) => ({ owner, post, incognito }),
+		buildMutationArgs: ({ owner, post, incognito }) => ({ owner, post, incognito, demo: isDemoMode }),
 		buildSearch: ({ owner, post, incognito }) => ({ owner, post, incognito }),
 		sprayConfig: {
 			enabled: true,

@@ -401,7 +401,8 @@ describe("HistorySearchForm", () => {
 
 			expect(searchHistorySpy.mock.calls[0]?.[0]).toMatchObject({
 				exclusive: false,
-				categories: [],
+				// The unfiltered non-demo default is the user's full category list.
+				categories: ["travel", "food", "art"],
 				owners: [],
 				page: 1n,
 				pageSize: 30,

@@ -70,13 +70,21 @@ func Timestamp2NullTime(timestamp *timestamppb.Timestamp) sql.NullTime {
 	}
 }
 
-func HistoryToScrapeResponse(user db.User, history db.History) *v1.ScrapeResponse {
+// responseCategories strips categories from a response in demo mode.
+func responseCategories(demo bool, categories []string) []string {
+	if demo {
+		return []string{}
+	}
+	return categories
+}
+
+func HistoryToScrapeResponse(user db.User, history db.History, demo bool) *v1.ScrapeResponse {
 	return &v1.ScrapeResponse{
 		PostOwner:  history.PostOwner,
 		Post:       history.Post,
 		Files:      history.Files,
 		PostDate:   timestamppb.New(history.PostDate),
-		Categories: history.Categories,
+		Categories: responseCategories(demo, history.Categories),
 		Incognito:  history.Incognito,
 		PostType:   PostTypeDB2PB(history.PostType),
 		Coordinates: func() *latlng.LatLng {
@@ -89,6 +97,33 @@ func HistoryToScrapeResponse(user db.User, history db.History) *v1.ScrapeRespons
 			}
 		}(),
 	}
+}
+
+// GetHistory implements [v1connect.RakerServerHandler].
+func (server *RakerServer) GetHistory(ctx context.Context, request *v1.GetHistoryRequest) (*v1.ScrapeResponse, error) {
+	user, ok := ctx.Value(authenticatedUserKey).(db.User)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not authenticated"))
+	}
+
+	if _, ok := v1.PostType_name[int32(request.Type)]; !ok {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid post type"))
+	}
+
+	history, err := server.DBClient.HistoryGetByOwner(ctx, db.HistoryGetByOwnerParams{
+		PostType:  PostTypePB2DB(request.Type),
+		PostOwner: request.Owner,
+		Post:      request.Post,
+		Username:  user.Username,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	return HistoryToScrapeResponse(user, history, request.Demo), nil
 }
 
 // SearchHistory implements [v1connect.RakerServerHandler].
@@ -165,7 +200,7 @@ func (server *RakerServer) SearchHistory(ctx context.Context, request *v1.Histor
 		Histories: (func() []*v1.ScrapeResponse {
 			output := make([]*v1.ScrapeResponse, 0, len(histories))
 			for _, history := range histories {
-				output = append(output, HistoryToScrapeResponse(user, history))
+				output = append(output, HistoryToScrapeResponse(user, history, request.Demo))
 			}
 			return output
 		})(),

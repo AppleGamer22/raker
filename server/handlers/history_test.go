@@ -888,6 +888,93 @@ func TestRenamePostOwner(t *testing.T) {
 	})
 }
 
+func TestGetHistory(t *testing.T) {
+	baseTime := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	stored := db.History{
+		Username:   "alice",
+		PostType:   db.PostTypeInstagram,
+		PostOwner:  "bob_ig",
+		Post:       "post1",
+		PostDate:   baseTime,
+		Files:      []string{"a.jpg"},
+		Categories: []string{"cats", "dogs"},
+	}
+
+	t.Run("Unauthenticated", func(t *testing.T) {
+		server := &RakerServer{}
+		_, err := server.GetHistory(context.Background(), &v1.GetHistoryRequest{
+			Type: v1.PostType_Instagram, Owner: "bob_ig", Post: "post1",
+		})
+		if assert.Error(t, err) {
+			assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+		}
+	})
+
+	t.Run("InvalidPostType", func(t *testing.T) {
+		server, mock, cleanup := newMockServer(t, t.TempDir())
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, db.User{Username: "alice"})
+
+		_, err := server.GetHistory(ctx, &v1.GetHistoryRequest{
+			Type: v1.PostType(999), Owner: "bob_ig", Post: "post1",
+		})
+		if assert.Error(t, err) {
+			assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+		}
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("NotFound", func(t *testing.T) {
+		server, mock, cleanup := newMockServer(t, t.TempDir())
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, db.User{Username: "alice"})
+		mock.ExpectQuery("-- name: HistoryGetByOwner").
+			WithArgs("instagram", "bob_ig", "post1", "alice").
+			WillReturnError(sql.ErrNoRows)
+
+		_, err := server.GetHistory(ctx, &v1.GetHistoryRequest{
+			Type: v1.PostType_Instagram, Owner: "bob_ig", Post: "post1",
+		})
+		if assert.Error(t, err) {
+			assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+		}
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("DemoStripsCategories", func(t *testing.T) {
+		server, mock, cleanup := newMockServer(t, t.TempDir())
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, db.User{Username: "alice"})
+		mock.ExpectQuery("-- name: HistoryGetByOwner").
+			WithArgs("instagram", "bob_ig", "post1", "alice").
+			WillReturnRows(newHistoryRows(stored))
+
+		response, err := server.GetHistory(ctx, &v1.GetHistoryRequest{
+			Type: v1.PostType_Instagram, Owner: "bob_ig", Post: "post1", Demo: true,
+		})
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.Equal(t, []string{}, response.GetCategories())
+		assert.Equal(t, []string{"a.jpg"}, response.GetFiles())
+	})
+
+	t.Run("WithoutDemoKeepsCategories", func(t *testing.T) {
+		server, mock, cleanup := newMockServer(t, t.TempDir())
+		defer cleanup()
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, db.User{Username: "alice"})
+		mock.ExpectQuery("-- name: HistoryGetByOwner").
+			WithArgs("instagram", "bob_ig", "post1", "alice").
+			WillReturnRows(newHistoryRows(stored))
+
+		response, err := server.GetHistory(ctx, &v1.GetHistoryRequest{
+			Type: v1.PostType_Instagram, Owner: "bob_ig", Post: "post1",
+		})
+		assert.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.Equal(t, []string{"cats", "dogs"}, response.GetCategories())
+	})
+}
+
 func TestSearchHistory(t *testing.T) {
 	baseUser := db.User{
 		Username:   "alice",
@@ -909,7 +996,8 @@ func TestSearchHistory(t *testing.T) {
 		ctx := context.WithValue(context.Background(), authenticatedUserKey, baseUser)
 
 		// The demo request carries no category filter; the demo flag must reach the queries so
-		// that the categories predicate is bypassed and all categories are included.
+		// that the categories predicate is bypassed and all histories are returned, while the
+		// response itself strips categories.
 		mock.ExpectQuery("-- name: HistoryCount").
 			WithArgs(
 				pq.Array([]db.PostType{db.PostTypeInstagram}), // post types
@@ -960,7 +1048,7 @@ func TestSearchHistory(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 		assert.Equal(t, int64(2), response.GetTotalCount())
 		assert.Len(t, response.GetHistories(), 1)
-		assert.Equal(t, []string{"secret"}, response.GetHistories()[0].GetCategories())
+		assert.Equal(t, []string{}, response.GetHistories()[0].GetCategories())
 	})
 
 	t.Run("WithoutDemoFlagTheQueriesReceiveFalse", func(t *testing.T) {
@@ -983,6 +1071,14 @@ func TestSearchHistory(t *testing.T) {
 			).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(1)))
 
+		visiblePost := db.History{
+			Username:   "alice",
+			PostType:   db.PostTypeInstagram,
+			PostOwner:  "bob_ig",
+			Post:       "ig-post-1",
+			PostDate:   baseTime,
+			Categories: []string{"cats"},
+		}
 		mock.ExpectQuery("-- name: HistoryGetPage").
 			WithArgs(
 				pq.Array([]db.PostType{db.PostTypeInstagram}), // post types
@@ -998,7 +1094,7 @@ func TestSearchHistory(t *testing.T) {
 				int64(0),                           // page offset
 				int64(30),                          // page size
 			).
-			WillReturnRows(newHistoryRows())
+			WillReturnRows(newHistoryRows(visiblePost))
 
 		response, err := server.SearchHistory(ctx, &v1.HistoryRequest{
 			Types:      []v1.PostType{v1.PostType_Instagram},
@@ -1009,7 +1105,8 @@ func TestSearchHistory(t *testing.T) {
 		assert.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 		assert.Equal(t, int64(1), response.GetTotalCount())
-		assert.Empty(t, response.GetHistories())
+		assert.Len(t, response.GetHistories(), 1)
+		assert.Equal(t, []string{"cats"}, response.GetHistories()[0].GetCategories())
 	})
 }
 

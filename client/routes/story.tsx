@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { scrapeStory } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
 
 const storySearchDefaults = {
 	owner: "",
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/story")({
 function Story() {
 	const { owner } = Route.useSearch();
 	const navigate = Route.useNavigate();
+	const { isDemoMode } = useDemoMode();
 	const { form, result, setResult, isPending } = useExtractorForm({
 		navigate,
 		search: { owner },
@@ -35,7 +37,7 @@ function Story() {
 		},
 		mutation: scrapeStory,
 		autoSubmitWhen: ({ owner }) => owner.length > 0,
-		buildMutationArgs: ({ owner }) => ({ post: owner }),
+		buildMutationArgs: ({ owner }) => ({ post: owner, demo: isDemoMode }),
 		buildSearch: (_, result) => ({ owner: result.post }),
 	});
 

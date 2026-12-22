@@ -682,10 +682,19 @@ export function HistorySearchForm({
 	});
 
 	const validSearchCategories = categories.filter((category) => availableCategories.includes(category));
+	// In non-demo mode an empty category selection is the unfiltered default,
+	// which the queries express as all of the user's categories: a post matches
+	// any of them, and uncategorized posts match the exact-set clause. Demo
+	// requests carry no category filter; the demo flag bypasses the predicate.
+	// When demo mode is undone, this injects the non-demo default into the
+	// search (and changes the search key), so the histories refetch with the
+	// database categories instead of the demo-stripped empty selection.
+	const defaultSearchCategories =
+		!isDemoMode && validSearchCategories.length === 0 ? availableCategories : validSearchCategories;
 	const incomingSearchKey = serializeSearchParams({
 		types,
 		exclusive,
-		categories: validSearchCategories,
+		categories: defaultSearchCategories,
 		owners,
 		page: currentPage,
 		dates,
@@ -693,7 +702,7 @@ export function HistorySearchForm({
 	const nonOwnerIncomingSearchKey = serializeSearchParams({
 		types,
 		exclusive,
-		categories: validSearchCategories,
+		categories: defaultSearchCategories,
 		owners: [],
 		page: currentPage,
 		dates,
@@ -721,7 +730,7 @@ export function HistorySearchForm({
 
 		form.setFieldValue("types", types);
 		form.setFieldValue("exclusive", exclusive);
-		form.setFieldValue("categories", validSearchCategories);
+		form.setFieldValue("categories", defaultSearchCategories);
 		form.setFieldValue("dates", dates);
 		form.setFieldValue("ownersSearchValue", owners ?? []);
 
@@ -731,7 +740,7 @@ export function HistorySearchForm({
 		}
 
 		executeSearch({
-			categories: validSearchCategories,
+			categories: defaultSearchCategories,
 			exclusive,
 			types,
 			owners: owners ?? [],

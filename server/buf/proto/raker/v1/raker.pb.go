@@ -398,6 +398,7 @@ type UnaryScrapeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Post          string                 `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
 	Incognito     *bool                  `protobuf:"varint,2,opt,name=incognito,proto3,oneof" json:"incognito,omitempty"`
+	Demo          bool                   `protobuf:"varint,3,opt,name=demo,proto3" json:"demo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -446,11 +447,19 @@ func (x *UnaryScrapeRequest) GetIncognito() bool {
 	return false
 }
 
+func (x *UnaryScrapeRequest) GetDemo() bool {
+	if x != nil {
+		return x.Demo
+	}
+	return false
+}
+
 type BinaryScrapeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Owner         string                 `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
 	Post          string                 `protobuf:"bytes,2,opt,name=post,proto3" json:"post,omitempty"`
 	Incognito     *bool                  `protobuf:"varint,3,opt,name=incognito,proto3,oneof" json:"incognito,omitempty"`
+	Demo          bool                   `protobuf:"varint,4,opt,name=demo,proto3" json:"demo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -502,6 +511,13 @@ func (x *BinaryScrapeRequest) GetPost() string {
 func (x *BinaryScrapeRequest) GetIncognito() bool {
 	if x != nil && x.Incognito != nil {
 		return *x.Incognito
+	}
+	return false
+}
+
+func (x *BinaryScrapeRequest) GetDemo() bool {
+	if x != nil {
+		return x.Demo
 	}
 	return false
 }
@@ -620,6 +636,7 @@ type RemoveFilesRequest struct {
 	Owner         string                 `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
 	Post          string                 `protobuf:"bytes,3,opt,name=post,proto3" json:"post,omitempty"`
 	Paths         []string               `protobuf:"bytes,4,rep,name=paths,proto3" json:"paths,omitempty"`
+	Demo          bool                   `protobuf:"varint,5,opt,name=demo,proto3" json:"demo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -680,6 +697,13 @@ func (x *RemoveFilesRequest) GetPaths() []string {
 		return x.Paths
 	}
 	return nil
+}
+
+func (x *RemoveFilesRequest) GetDemo() bool {
+	if x != nil {
+		return x.Demo
+	}
+	return false
 }
 
 type UpdateCategoriesRequest struct {
@@ -826,6 +850,74 @@ func (x *RenamePostOwnerRequest) GetUpdateAll() bool {
 	return false
 }
 
+type GetHistoryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          PostType               `protobuf:"varint,1,opt,name=type,proto3,enum=raker.v1.PostType" json:"type,omitempty"`
+	Owner         string                 `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
+	Post          string                 `protobuf:"bytes,3,opt,name=post,proto3" json:"post,omitempty"`
+	Demo          bool                   `protobuf:"varint,4,opt,name=demo,proto3" json:"demo,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetHistoryRequest) Reset() {
+	*x = GetHistoryRequest{}
+	mi := &file_raker_v1_raker_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetHistoryRequest) ProtoMessage() {}
+
+func (x *GetHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_raker_v1_raker_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetHistoryRequest.ProtoReflect.Descriptor instead.
+func (*GetHistoryRequest) Descriptor() ([]byte, []int) {
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetHistoryRequest) GetType() PostType {
+	if x != nil {
+		return x.Type
+	}
+	return PostType_Instagram
+}
+
+func (x *GetHistoryRequest) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *GetHistoryRequest) GetPost() string {
+	if x != nil {
+		return x.Post
+	}
+	return ""
+}
+
+func (x *GetHistoryRequest) GetDemo() bool {
+	if x != nil {
+		return x.Demo
+	}
+	return false
+}
+
 type HistoryOwnersRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	OnlyWithCoordinates bool                   `protobuf:"varint,1,opt,name=only_with_coordinates,json=onlyWithCoordinates,proto3" json:"only_with_coordinates,omitempty"`
@@ -844,7 +936,7 @@ type HistoryOwnersRequest struct {
 
 func (x *HistoryOwnersRequest) Reset() {
 	*x = HistoryOwnersRequest{}
-	mi := &file_raker_v1_raker_proto_msgTypes[11]
+	mi := &file_raker_v1_raker_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -856,7 +948,7 @@ func (x *HistoryOwnersRequest) String() string {
 func (*HistoryOwnersRequest) ProtoMessage() {}
 
 func (x *HistoryOwnersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[11]
+	mi := &file_raker_v1_raker_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -869,7 +961,7 @@ func (x *HistoryOwnersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryOwnersRequest.ProtoReflect.Descriptor instead.
 func (*HistoryOwnersRequest) Descriptor() ([]byte, []int) {
-	return file_raker_v1_raker_proto_rawDescGZIP(), []int{11}
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *HistoryOwnersRequest) GetOnlyWithCoordinates() bool {
@@ -960,7 +1052,7 @@ type HistoryRequest struct {
 
 func (x *HistoryRequest) Reset() {
 	*x = HistoryRequest{}
-	mi := &file_raker_v1_raker_proto_msgTypes[12]
+	mi := &file_raker_v1_raker_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -972,7 +1064,7 @@ func (x *HistoryRequest) String() string {
 func (*HistoryRequest) ProtoMessage() {}
 
 func (x *HistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[12]
+	mi := &file_raker_v1_raker_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -985,7 +1077,7 @@ func (x *HistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryRequest.ProtoReflect.Descriptor instead.
 func (*HistoryRequest) Descriptor() ([]byte, []int) {
-	return file_raker_v1_raker_proto_rawDescGZIP(), []int{12}
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *HistoryRequest) GetOnlyWithCoordinates() bool {
@@ -1068,7 +1160,7 @@ type HistoryResponse struct {
 
 func (x *HistoryResponse) Reset() {
 	*x = HistoryResponse{}
-	mi := &file_raker_v1_raker_proto_msgTypes[13]
+	mi := &file_raker_v1_raker_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1080,7 +1172,7 @@ func (x *HistoryResponse) String() string {
 func (*HistoryResponse) ProtoMessage() {}
 
 func (x *HistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[13]
+	mi := &file_raker_v1_raker_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1093,7 +1185,7 @@ func (x *HistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryResponse.ProtoReflect.Descriptor instead.
 func (*HistoryResponse) Descriptor() ([]byte, []int) {
-	return file_raker_v1_raker_proto_rawDescGZIP(), []int{13}
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *HistoryResponse) GetTotalCount() int64 {
@@ -1119,7 +1211,7 @@ type HistoryOwnersResponse struct {
 
 func (x *HistoryOwnersResponse) Reset() {
 	*x = HistoryOwnersResponse{}
-	mi := &file_raker_v1_raker_proto_msgTypes[14]
+	mi := &file_raker_v1_raker_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1131,7 +1223,7 @@ func (x *HistoryOwnersResponse) String() string {
 func (*HistoryOwnersResponse) ProtoMessage() {}
 
 func (x *HistoryOwnersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[14]
+	mi := &file_raker_v1_raker_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1144,7 +1236,7 @@ func (x *HistoryOwnersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryOwnersResponse.ProtoReflect.Descriptor instead.
 func (*HistoryOwnersResponse) Descriptor() ([]byte, []int) {
-	return file_raker_v1_raker_proto_rawDescGZIP(), []int{14}
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *HistoryOwnersResponse) GetOwners() []*HistoryOwnersResponse_HistoryOwner {
@@ -1166,7 +1258,7 @@ type FileSubRequest struct {
 
 func (x *FileSubRequest) Reset() {
 	*x = FileSubRequest{}
-	mi := &file_raker_v1_raker_proto_msgTypes[15]
+	mi := &file_raker_v1_raker_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1178,7 +1270,7 @@ func (x *FileSubRequest) String() string {
 func (*FileSubRequest) ProtoMessage() {}
 
 func (x *FileSubRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[15]
+	mi := &file_raker_v1_raker_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1191,7 +1283,7 @@ func (x *FileSubRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileSubRequest.ProtoReflect.Descriptor instead.
 func (*FileSubRequest) Descriptor() ([]byte, []int) {
-	return file_raker_v1_raker_proto_rawDescGZIP(), []int{15}
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *FileSubRequest) GetPostType() PostType {
@@ -1233,7 +1325,7 @@ type CropFileRequest struct {
 
 func (x *CropFileRequest) Reset() {
 	*x = CropFileRequest{}
-	mi := &file_raker_v1_raker_proto_msgTypes[16]
+	mi := &file_raker_v1_raker_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1245,7 +1337,7 @@ func (x *CropFileRequest) String() string {
 func (*CropFileRequest) ProtoMessage() {}
 
 func (x *CropFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[16]
+	mi := &file_raker_v1_raker_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1258,7 +1350,7 @@ func (x *CropFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CropFileRequest.ProtoReflect.Descriptor instead.
 func (*CropFileRequest) Descriptor() ([]byte, []int) {
-	return file_raker_v1_raker_proto_rawDescGZIP(), []int{16}
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CropFileRequest) GetFileRequest() *FileSubRequest {
@@ -1292,7 +1384,7 @@ type RotateFileRequest struct {
 
 func (x *RotateFileRequest) Reset() {
 	*x = RotateFileRequest{}
-	mi := &file_raker_v1_raker_proto_msgTypes[17]
+	mi := &file_raker_v1_raker_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1304,7 +1396,7 @@ func (x *RotateFileRequest) String() string {
 func (*RotateFileRequest) ProtoMessage() {}
 
 func (x *RotateFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[17]
+	mi := &file_raker_v1_raker_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1317,7 +1409,7 @@ func (x *RotateFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateFileRequest.ProtoReflect.Descriptor instead.
 func (*RotateFileRequest) Descriptor() ([]byte, []int) {
-	return file_raker_v1_raker_proto_rawDescGZIP(), []int{17}
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RotateFileRequest) GetFileRequest() *FileSubRequest {
@@ -1344,7 +1436,7 @@ type HistoryOwnersResponse_HistoryOwner struct {
 
 func (x *HistoryOwnersResponse_HistoryOwner) Reset() {
 	*x = HistoryOwnersResponse_HistoryOwner{}
-	mi := &file_raker_v1_raker_proto_msgTypes[18]
+	mi := &file_raker_v1_raker_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1356,7 +1448,7 @@ func (x *HistoryOwnersResponse_HistoryOwner) String() string {
 func (*HistoryOwnersResponse_HistoryOwner) ProtoMessage() {}
 
 func (x *HistoryOwnersResponse_HistoryOwner) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[18]
+	mi := &file_raker_v1_raker_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1369,7 +1461,7 @@ func (x *HistoryOwnersResponse_HistoryOwner) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use HistoryOwnersResponse_HistoryOwner.ProtoReflect.Descriptor instead.
 func (*HistoryOwnersResponse_HistoryOwner) Descriptor() ([]byte, []int) {
-	return file_raker_v1_raker_proto_rawDescGZIP(), []int{14, 0}
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{15, 0}
 }
 
 func (x *HistoryOwnersResponse_HistoryOwner) GetOwner() string {
@@ -1396,7 +1488,7 @@ type CropFileRequest_PixelCoordinate struct {
 
 func (x *CropFileRequest_PixelCoordinate) Reset() {
 	*x = CropFileRequest_PixelCoordinate{}
-	mi := &file_raker_v1_raker_proto_msgTypes[19]
+	mi := &file_raker_v1_raker_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1408,7 +1500,7 @@ func (x *CropFileRequest_PixelCoordinate) String() string {
 func (*CropFileRequest_PixelCoordinate) ProtoMessage() {}
 
 func (x *CropFileRequest_PixelCoordinate) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[19]
+	mi := &file_raker_v1_raker_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1421,7 +1513,7 @@ func (x *CropFileRequest_PixelCoordinate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CropFileRequest_PixelCoordinate.ProtoReflect.Descriptor instead.
 func (*CropFileRequest_PixelCoordinate) Descriptor() ([]byte, []int) {
-	return file_raker_v1_raker_proto_rawDescGZIP(), []int{16, 0}
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{17, 0}
 }
 
 func (x *CropFileRequest_PixelCoordinate) GetX() int32 {
@@ -1476,16 +1568,18 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\x13_threads_session_idB\x12\n" +
 	"\x10_threads_user_idB\x14\n" +
 	"\x12_tiktok_session_idB\x1a\n" +
-	"\x18_tiktok_session_id_guard\"Y\n" +
+	"\x18_tiktok_session_id_guard\"m\n" +
 	"\x12UnaryScrapeRequest\x12\x12\n" +
 	"\x04post\x18\x01 \x01(\tR\x04post\x12!\n" +
-	"\tincognito\x18\x02 \x01(\bH\x00R\tincognito\x88\x01\x01B\f\n" +
+	"\tincognito\x18\x02 \x01(\bH\x00R\tincognito\x88\x01\x01\x12\x12\n" +
+	"\x04demo\x18\x03 \x01(\bR\x04demoB\f\n" +
 	"\n" +
-	"_incognito\"p\n" +
+	"_incognito\"\x84\x01\n" +
 	"\x13BinaryScrapeRequest\x12\x14\n" +
 	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x12\n" +
 	"\x04post\x18\x02 \x01(\tR\x04post\x12!\n" +
-	"\tincognito\x18\x03 \x01(\bH\x00R\tincognito\x88\x01\x01B\f\n" +
+	"\tincognito\x18\x03 \x01(\bH\x00R\tincognito\x88\x01\x01\x12\x12\n" +
+	"\x04demo\x18\x04 \x01(\bR\x04demoB\f\n" +
 	"\n" +
 	"_incognito\"\xea\x02\n" +
 	"\x0eScrapeResponse\x12/\n" +
@@ -1501,12 +1595,13 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\tincognito\x18\a \x01(\bR\tincognito\x12:\n" +
 	"\vcoordinates\x18\b \x01(\v2\x13.google.type.LatLngH\x00R\vcoordinates\x88\x01\x01\x12\x1b\n" +
 	"\tissue_log\x18\t \x03(\tR\bissueLogB\x0e\n" +
-	"\f_coordinates\"|\n" +
+	"\f_coordinates\"\x90\x01\n" +
 	"\x12RemoveFilesRequest\x12&\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x12.raker.v1.PostTypeR\x04type\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x12\n" +
 	"\x04post\x18\x03 \x01(\tR\x04post\x12\x14\n" +
-	"\x05paths\x18\x04 \x03(\tR\x05paths\"\x8b\x01\n" +
+	"\x05paths\x18\x04 \x03(\tR\x05paths\x12\x12\n" +
+	"\x04demo\x18\x05 \x01(\bR\x04demo\"\x8b\x01\n" +
 	"\x17UpdateCategoriesRequest\x12&\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x12.raker.v1.PostTypeR\x04type\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x12\n" +
@@ -1521,7 +1616,12 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\x04post\x18\x04 \x01(\tH\x00R\x04post\x88\x01\x01\x12\x1d\n" +
 	"\n" +
 	"update_all\x18\x05 \x01(\bR\tupdateAllB\a\n" +
-	"\x05_post\"\x9f\x03\n" +
+	"\x05_post\"y\n" +
+	"\x11GetHistoryRequest\x12&\n" +
+	"\x04type\x18\x01 \x01(\x0e2\x12.raker.v1.PostTypeR\x04type\x12\x14\n" +
+	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x12\n" +
+	"\x04post\x18\x03 \x01(\tR\x04post\x12\x12\n" +
+	"\x04demo\x18\x04 \x01(\bR\x04demo\"\x9f\x03\n" +
 	"\x14HistoryOwnersRequest\x122\n" +
 	"\x15only_with_coordinates\x18\x01 \x01(\bR\x13onlyWithCoordinates\x12\x1c\n" +
 	"\texclusive\x18\x02 \x01(\bR\texclusive\x12\x14\n" +
@@ -1591,7 +1691,7 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\n" +
 	"\x06TikTok\x10\x04\x12\f\n" +
 	"\bSnapchat\x10\x05\x12\b\n" +
-	"\x04VSCO\x10\x062\xfe\x0f\n" +
+	"\x04VSCO\x10\x062\xc3\x10\n" +
 	"\vRakerServer\x12Z\n" +
 	"\vBeginSignUp\x12$.raker.v1.passkey.BeginSignUpRequest\x1a%.raker.v1.passkey.BeginSignUpResponse\x12M\n" +
 	"\fFinishSignUp\x12%.raker.v1.passkey.FinishSignUpRequest\x1a\x16.google.protobuf.Empty\x12Z\n" +
@@ -1615,7 +1715,9 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"ScrapeVSCO\x12\x1d.raker.v1.BinaryScrapeRequest\x1a\x18.raker.v1.ScrapeResponse\x12E\n" +
 	"\vRemoveFiles\x12\x1c.raker.v1.RemoveFilesRequest\x1a\x18.raker.v1.ScrapeResponse\x12M\n" +
 	"\x10UpdateCategories\x12!.raker.v1.UpdateCategoriesRequest\x1a\x16.google.protobuf.Empty\x12K\n" +
-	"\x0fRenamePostOwner\x12 .raker.v1.RenamePostOwnerRequest\x1a\x16.google.protobuf.Empty\x12D\n" +
+	"\x0fRenamePostOwner\x12 .raker.v1.RenamePostOwnerRequest\x1a\x16.google.protobuf.Empty\x12C\n" +
+	"\n" +
+	"GetHistory\x12\x1b.raker.v1.GetHistoryRequest\x1a\x18.raker.v1.ScrapeResponse\x12D\n" +
 	"\rSearchHistory\x12\x18.raker.v1.HistoryRequest\x1a\x19.raker.v1.HistoryResponse\x12V\n" +
 	"\x13SearchHistoryOwners\x12\x1e.raker.v1.HistoryOwnersRequest\x1a\x1f.raker.v1.HistoryOwnersResponse\x12=\n" +
 	"\bCropFile\x12\x19.raker.v1.CropFileRequest\x1a\x16.google.protobuf.Empty\x12A\n" +
@@ -1638,7 +1740,7 @@ func file_raker_v1_raker_proto_rawDescGZIP() []byte {
 }
 
 var file_raker_v1_raker_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_raker_v1_raker_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_raker_v1_raker_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_raker_v1_raker_proto_goTypes = []any{
 	(PostType)(0),                              // 0: raker.v1.PostType
 	(*SignUpRequest)(nil),                      // 1: raker.v1.SignUpRequest
@@ -1652,107 +1754,111 @@ var file_raker_v1_raker_proto_goTypes = []any{
 	(*RemoveFilesRequest)(nil),                 // 9: raker.v1.RemoveFilesRequest
 	(*UpdateCategoriesRequest)(nil),            // 10: raker.v1.UpdateCategoriesRequest
 	(*RenamePostOwnerRequest)(nil),             // 11: raker.v1.RenamePostOwnerRequest
-	(*HistoryOwnersRequest)(nil),               // 12: raker.v1.HistoryOwnersRequest
-	(*HistoryRequest)(nil),                     // 13: raker.v1.HistoryRequest
-	(*HistoryResponse)(nil),                    // 14: raker.v1.HistoryResponse
-	(*HistoryOwnersResponse)(nil),              // 15: raker.v1.HistoryOwnersResponse
-	(*FileSubRequest)(nil),                     // 16: raker.v1.FileSubRequest
-	(*CropFileRequest)(nil),                    // 17: raker.v1.CropFileRequest
-	(*RotateFileRequest)(nil),                  // 18: raker.v1.RotateFileRequest
-	(*HistoryOwnersResponse_HistoryOwner)(nil), // 19: raker.v1.HistoryOwnersResponse.HistoryOwner
-	(*CropFileRequest_PixelCoordinate)(nil),    // 20: raker.v1.CropFileRequest.PixelCoordinate
-	(*timestamppb.Timestamp)(nil),              // 21: google.protobuf.Timestamp
-	(*latlng.LatLng)(nil),                      // 22: google.type.LatLng
-	(*passkey.BeginSignUpRequest)(nil),         // 23: raker.v1.passkey.BeginSignUpRequest
-	(*passkey.FinishSignUpRequest)(nil),        // 24: raker.v1.passkey.FinishSignUpRequest
-	(*passkey.BeginSignInRequest)(nil),         // 25: raker.v1.passkey.BeginSignInRequest
-	(*passkey.FinishSignInRequest)(nil),        // 26: raker.v1.passkey.FinishSignInRequest
-	(*passkey.Passkey)(nil),                    // 27: raker.v1.passkey.Passkey
-	(*emptypb.Empty)(nil),                      // 28: google.protobuf.Empty
-	(*passkey.BeginSignUpResponse)(nil),        // 29: raker.v1.passkey.BeginSignUpResponse
-	(*passkey.BeginSignInResponse)(nil),        // 30: raker.v1.passkey.BeginSignInResponse
-	(*passkey.PasskeysSettingsDisplay)(nil),    // 31: raker.v1.passkey.PasskeysSettingsDisplay
+	(*GetHistoryRequest)(nil),                  // 12: raker.v1.GetHistoryRequest
+	(*HistoryOwnersRequest)(nil),               // 13: raker.v1.HistoryOwnersRequest
+	(*HistoryRequest)(nil),                     // 14: raker.v1.HistoryRequest
+	(*HistoryResponse)(nil),                    // 15: raker.v1.HistoryResponse
+	(*HistoryOwnersResponse)(nil),              // 16: raker.v1.HistoryOwnersResponse
+	(*FileSubRequest)(nil),                     // 17: raker.v1.FileSubRequest
+	(*CropFileRequest)(nil),                    // 18: raker.v1.CropFileRequest
+	(*RotateFileRequest)(nil),                  // 19: raker.v1.RotateFileRequest
+	(*HistoryOwnersResponse_HistoryOwner)(nil), // 20: raker.v1.HistoryOwnersResponse.HistoryOwner
+	(*CropFileRequest_PixelCoordinate)(nil),    // 21: raker.v1.CropFileRequest.PixelCoordinate
+	(*timestamppb.Timestamp)(nil),              // 22: google.protobuf.Timestamp
+	(*latlng.LatLng)(nil),                      // 23: google.type.LatLng
+	(*passkey.BeginSignUpRequest)(nil),         // 24: raker.v1.passkey.BeginSignUpRequest
+	(*passkey.FinishSignUpRequest)(nil),        // 25: raker.v1.passkey.FinishSignUpRequest
+	(*passkey.BeginSignInRequest)(nil),         // 26: raker.v1.passkey.BeginSignInRequest
+	(*passkey.FinishSignInRequest)(nil),        // 27: raker.v1.passkey.FinishSignInRequest
+	(*passkey.Passkey)(nil),                    // 28: raker.v1.passkey.Passkey
+	(*emptypb.Empty)(nil),                      // 29: google.protobuf.Empty
+	(*passkey.BeginSignUpResponse)(nil),        // 30: raker.v1.passkey.BeginSignUpResponse
+	(*passkey.BeginSignInResponse)(nil),        // 31: raker.v1.passkey.BeginSignInResponse
+	(*passkey.PasskeysSettingsDisplay)(nil),    // 32: raker.v1.passkey.PasskeysSettingsDisplay
 }
 var file_raker_v1_raker_proto_depIdxs = []int32{
 	0,  // 0: raker.v1.ScrapeResponse.post_type:type_name -> raker.v1.PostType
-	21, // 1: raker.v1.ScrapeResponse.post_date:type_name -> google.protobuf.Timestamp
-	22, // 2: raker.v1.ScrapeResponse.coordinates:type_name -> google.type.LatLng
+	22, // 1: raker.v1.ScrapeResponse.post_date:type_name -> google.protobuf.Timestamp
+	23, // 2: raker.v1.ScrapeResponse.coordinates:type_name -> google.type.LatLng
 	0,  // 3: raker.v1.RemoveFilesRequest.type:type_name -> raker.v1.PostType
 	0,  // 4: raker.v1.UpdateCategoriesRequest.type:type_name -> raker.v1.PostType
 	0,  // 5: raker.v1.RenamePostOwnerRequest.type:type_name -> raker.v1.PostType
-	0,  // 6: raker.v1.HistoryOwnersRequest.types:type_name -> raker.v1.PostType
-	21, // 7: raker.v1.HistoryOwnersRequest.from_date:type_name -> google.protobuf.Timestamp
-	21, // 8: raker.v1.HistoryOwnersRequest.to_date:type_name -> google.protobuf.Timestamp
-	0,  // 9: raker.v1.HistoryRequest.types:type_name -> raker.v1.PostType
-	21, // 10: raker.v1.HistoryRequest.from_date:type_name -> google.protobuf.Timestamp
-	21, // 11: raker.v1.HistoryRequest.to_date:type_name -> google.protobuf.Timestamp
-	8,  // 12: raker.v1.HistoryResponse.histories:type_name -> raker.v1.ScrapeResponse
-	19, // 13: raker.v1.HistoryOwnersResponse.owners:type_name -> raker.v1.HistoryOwnersResponse.HistoryOwner
-	0,  // 14: raker.v1.FileSubRequest.post_type:type_name -> raker.v1.PostType
-	16, // 15: raker.v1.CropFileRequest.file_request:type_name -> raker.v1.FileSubRequest
-	20, // 16: raker.v1.CropFileRequest.corner1:type_name -> raker.v1.CropFileRequest.PixelCoordinate
-	20, // 17: raker.v1.CropFileRequest.corner2:type_name -> raker.v1.CropFileRequest.PixelCoordinate
-	16, // 18: raker.v1.RotateFileRequest.file_request:type_name -> raker.v1.FileSubRequest
-	0,  // 19: raker.v1.HistoryOwnersResponse.HistoryOwner.type:type_name -> raker.v1.PostType
-	23, // 20: raker.v1.RakerServer.BeginSignUp:input_type -> raker.v1.passkey.BeginSignUpRequest
-	24, // 21: raker.v1.RakerServer.FinishSignUp:input_type -> raker.v1.passkey.FinishSignUpRequest
-	25, // 22: raker.v1.RakerServer.BeginSignIn:input_type -> raker.v1.passkey.BeginSignInRequest
-	26, // 23: raker.v1.RakerServer.FinishSignIn:input_type -> raker.v1.passkey.FinishSignInRequest
-	27, // 24: raker.v1.RakerServer.RenamePasskey:input_type -> raker.v1.passkey.Passkey
-	27, // 25: raker.v1.RakerServer.DeletePasskey:input_type -> raker.v1.passkey.Passkey
-	28, // 26: raker.v1.RakerServer.GetPasskeysList:input_type -> google.protobuf.Empty
-	1,  // 27: raker.v1.RakerServer.SignUpInstagram:input_type -> raker.v1.SignUpRequest
-	2,  // 28: raker.v1.RakerServer.SignInInstagram:input_type -> raker.v1.SignInRequest
-	5,  // 29: raker.v1.RakerServer.EditUserCredentials:input_type -> raker.v1.EditUserCredentialsRequest
-	4,  // 30: raker.v1.RakerServer.EditCategory:input_type -> raker.v1.EditCategoryRequest
-	28, // 31: raker.v1.RakerServer.GetUserCategories:input_type -> google.protobuf.Empty
-	6,  // 32: raker.v1.RakerServer.ScrapeInstagram:input_type -> raker.v1.UnaryScrapeRequest
-	6,  // 33: raker.v1.RakerServer.ScrapeHighlight:input_type -> raker.v1.UnaryScrapeRequest
-	6,  // 34: raker.v1.RakerServer.ScrapeStory:input_type -> raker.v1.UnaryScrapeRequest
-	7,  // 35: raker.v1.RakerServer.ScrapeTikTok:input_type -> raker.v1.BinaryScrapeRequest
-	7,  // 36: raker.v1.RakerServer.ScrapeSnapchat:input_type -> raker.v1.BinaryScrapeRequest
-	7,  // 37: raker.v1.RakerServer.ScrapeThreads:input_type -> raker.v1.BinaryScrapeRequest
-	7,  // 38: raker.v1.RakerServer.ScrapeVSCO:input_type -> raker.v1.BinaryScrapeRequest
-	9,  // 39: raker.v1.RakerServer.RemoveFiles:input_type -> raker.v1.RemoveFilesRequest
-	10, // 40: raker.v1.RakerServer.UpdateCategories:input_type -> raker.v1.UpdateCategoriesRequest
-	11, // 41: raker.v1.RakerServer.RenamePostOwner:input_type -> raker.v1.RenamePostOwnerRequest
-	13, // 42: raker.v1.RakerServer.SearchHistory:input_type -> raker.v1.HistoryRequest
-	12, // 43: raker.v1.RakerServer.SearchHistoryOwners:input_type -> raker.v1.HistoryOwnersRequest
-	17, // 44: raker.v1.RakerServer.CropFile:input_type -> raker.v1.CropFileRequest
-	18, // 45: raker.v1.RakerServer.RotateFile:input_type -> raker.v1.RotateFileRequest
-	16, // 46: raker.v1.RakerServer.DuplicateFile:input_type -> raker.v1.FileSubRequest
-	29, // 47: raker.v1.RakerServer.BeginSignUp:output_type -> raker.v1.passkey.BeginSignUpResponse
-	28, // 48: raker.v1.RakerServer.FinishSignUp:output_type -> google.protobuf.Empty
-	30, // 49: raker.v1.RakerServer.BeginSignIn:output_type -> raker.v1.passkey.BeginSignInResponse
-	28, // 50: raker.v1.RakerServer.FinishSignIn:output_type -> google.protobuf.Empty
-	28, // 51: raker.v1.RakerServer.RenamePasskey:output_type -> google.protobuf.Empty
-	28, // 52: raker.v1.RakerServer.DeletePasskey:output_type -> google.protobuf.Empty
-	31, // 53: raker.v1.RakerServer.GetPasskeysList:output_type -> raker.v1.passkey.PasskeysSettingsDisplay
-	28, // 54: raker.v1.RakerServer.SignUpInstagram:output_type -> google.protobuf.Empty
-	28, // 55: raker.v1.RakerServer.SignInInstagram:output_type -> google.protobuf.Empty
-	28, // 56: raker.v1.RakerServer.EditUserCredentials:output_type -> google.protobuf.Empty
-	28, // 57: raker.v1.RakerServer.EditCategory:output_type -> google.protobuf.Empty
-	3,  // 58: raker.v1.RakerServer.GetUserCategories:output_type -> raker.v1.UserCategoriesResponse
-	8,  // 59: raker.v1.RakerServer.ScrapeInstagram:output_type -> raker.v1.ScrapeResponse
-	8,  // 60: raker.v1.RakerServer.ScrapeHighlight:output_type -> raker.v1.ScrapeResponse
-	8,  // 61: raker.v1.RakerServer.ScrapeStory:output_type -> raker.v1.ScrapeResponse
-	8,  // 62: raker.v1.RakerServer.ScrapeTikTok:output_type -> raker.v1.ScrapeResponse
-	8,  // 63: raker.v1.RakerServer.ScrapeSnapchat:output_type -> raker.v1.ScrapeResponse
-	8,  // 64: raker.v1.RakerServer.ScrapeThreads:output_type -> raker.v1.ScrapeResponse
-	8,  // 65: raker.v1.RakerServer.ScrapeVSCO:output_type -> raker.v1.ScrapeResponse
-	8,  // 66: raker.v1.RakerServer.RemoveFiles:output_type -> raker.v1.ScrapeResponse
-	28, // 67: raker.v1.RakerServer.UpdateCategories:output_type -> google.protobuf.Empty
-	28, // 68: raker.v1.RakerServer.RenamePostOwner:output_type -> google.protobuf.Empty
-	14, // 69: raker.v1.RakerServer.SearchHistory:output_type -> raker.v1.HistoryResponse
-	15, // 70: raker.v1.RakerServer.SearchHistoryOwners:output_type -> raker.v1.HistoryOwnersResponse
-	28, // 71: raker.v1.RakerServer.CropFile:output_type -> google.protobuf.Empty
-	28, // 72: raker.v1.RakerServer.RotateFile:output_type -> google.protobuf.Empty
-	16, // 73: raker.v1.RakerServer.DuplicateFile:output_type -> raker.v1.FileSubRequest
-	47, // [47:74] is the sub-list for method output_type
-	20, // [20:47] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	0,  // 6: raker.v1.GetHistoryRequest.type:type_name -> raker.v1.PostType
+	0,  // 7: raker.v1.HistoryOwnersRequest.types:type_name -> raker.v1.PostType
+	22, // 8: raker.v1.HistoryOwnersRequest.from_date:type_name -> google.protobuf.Timestamp
+	22, // 9: raker.v1.HistoryOwnersRequest.to_date:type_name -> google.protobuf.Timestamp
+	0,  // 10: raker.v1.HistoryRequest.types:type_name -> raker.v1.PostType
+	22, // 11: raker.v1.HistoryRequest.from_date:type_name -> google.protobuf.Timestamp
+	22, // 12: raker.v1.HistoryRequest.to_date:type_name -> google.protobuf.Timestamp
+	8,  // 13: raker.v1.HistoryResponse.histories:type_name -> raker.v1.ScrapeResponse
+	20, // 14: raker.v1.HistoryOwnersResponse.owners:type_name -> raker.v1.HistoryOwnersResponse.HistoryOwner
+	0,  // 15: raker.v1.FileSubRequest.post_type:type_name -> raker.v1.PostType
+	17, // 16: raker.v1.CropFileRequest.file_request:type_name -> raker.v1.FileSubRequest
+	21, // 17: raker.v1.CropFileRequest.corner1:type_name -> raker.v1.CropFileRequest.PixelCoordinate
+	21, // 18: raker.v1.CropFileRequest.corner2:type_name -> raker.v1.CropFileRequest.PixelCoordinate
+	17, // 19: raker.v1.RotateFileRequest.file_request:type_name -> raker.v1.FileSubRequest
+	0,  // 20: raker.v1.HistoryOwnersResponse.HistoryOwner.type:type_name -> raker.v1.PostType
+	24, // 21: raker.v1.RakerServer.BeginSignUp:input_type -> raker.v1.passkey.BeginSignUpRequest
+	25, // 22: raker.v1.RakerServer.FinishSignUp:input_type -> raker.v1.passkey.FinishSignUpRequest
+	26, // 23: raker.v1.RakerServer.BeginSignIn:input_type -> raker.v1.passkey.BeginSignInRequest
+	27, // 24: raker.v1.RakerServer.FinishSignIn:input_type -> raker.v1.passkey.FinishSignInRequest
+	28, // 25: raker.v1.RakerServer.RenamePasskey:input_type -> raker.v1.passkey.Passkey
+	28, // 26: raker.v1.RakerServer.DeletePasskey:input_type -> raker.v1.passkey.Passkey
+	29, // 27: raker.v1.RakerServer.GetPasskeysList:input_type -> google.protobuf.Empty
+	1,  // 28: raker.v1.RakerServer.SignUpInstagram:input_type -> raker.v1.SignUpRequest
+	2,  // 29: raker.v1.RakerServer.SignInInstagram:input_type -> raker.v1.SignInRequest
+	5,  // 30: raker.v1.RakerServer.EditUserCredentials:input_type -> raker.v1.EditUserCredentialsRequest
+	4,  // 31: raker.v1.RakerServer.EditCategory:input_type -> raker.v1.EditCategoryRequest
+	29, // 32: raker.v1.RakerServer.GetUserCategories:input_type -> google.protobuf.Empty
+	6,  // 33: raker.v1.RakerServer.ScrapeInstagram:input_type -> raker.v1.UnaryScrapeRequest
+	6,  // 34: raker.v1.RakerServer.ScrapeHighlight:input_type -> raker.v1.UnaryScrapeRequest
+	6,  // 35: raker.v1.RakerServer.ScrapeStory:input_type -> raker.v1.UnaryScrapeRequest
+	7,  // 36: raker.v1.RakerServer.ScrapeTikTok:input_type -> raker.v1.BinaryScrapeRequest
+	7,  // 37: raker.v1.RakerServer.ScrapeSnapchat:input_type -> raker.v1.BinaryScrapeRequest
+	7,  // 38: raker.v1.RakerServer.ScrapeThreads:input_type -> raker.v1.BinaryScrapeRequest
+	7,  // 39: raker.v1.RakerServer.ScrapeVSCO:input_type -> raker.v1.BinaryScrapeRequest
+	9,  // 40: raker.v1.RakerServer.RemoveFiles:input_type -> raker.v1.RemoveFilesRequest
+	10, // 41: raker.v1.RakerServer.UpdateCategories:input_type -> raker.v1.UpdateCategoriesRequest
+	11, // 42: raker.v1.RakerServer.RenamePostOwner:input_type -> raker.v1.RenamePostOwnerRequest
+	12, // 43: raker.v1.RakerServer.GetHistory:input_type -> raker.v1.GetHistoryRequest
+	14, // 44: raker.v1.RakerServer.SearchHistory:input_type -> raker.v1.HistoryRequest
+	13, // 45: raker.v1.RakerServer.SearchHistoryOwners:input_type -> raker.v1.HistoryOwnersRequest
+	18, // 46: raker.v1.RakerServer.CropFile:input_type -> raker.v1.CropFileRequest
+	19, // 47: raker.v1.RakerServer.RotateFile:input_type -> raker.v1.RotateFileRequest
+	17, // 48: raker.v1.RakerServer.DuplicateFile:input_type -> raker.v1.FileSubRequest
+	30, // 49: raker.v1.RakerServer.BeginSignUp:output_type -> raker.v1.passkey.BeginSignUpResponse
+	29, // 50: raker.v1.RakerServer.FinishSignUp:output_type -> google.protobuf.Empty
+	31, // 51: raker.v1.RakerServer.BeginSignIn:output_type -> raker.v1.passkey.BeginSignInResponse
+	29, // 52: raker.v1.RakerServer.FinishSignIn:output_type -> google.protobuf.Empty
+	29, // 53: raker.v1.RakerServer.RenamePasskey:output_type -> google.protobuf.Empty
+	29, // 54: raker.v1.RakerServer.DeletePasskey:output_type -> google.protobuf.Empty
+	32, // 55: raker.v1.RakerServer.GetPasskeysList:output_type -> raker.v1.passkey.PasskeysSettingsDisplay
+	29, // 56: raker.v1.RakerServer.SignUpInstagram:output_type -> google.protobuf.Empty
+	29, // 57: raker.v1.RakerServer.SignInInstagram:output_type -> google.protobuf.Empty
+	29, // 58: raker.v1.RakerServer.EditUserCredentials:output_type -> google.protobuf.Empty
+	29, // 59: raker.v1.RakerServer.EditCategory:output_type -> google.protobuf.Empty
+	3,  // 60: raker.v1.RakerServer.GetUserCategories:output_type -> raker.v1.UserCategoriesResponse
+	8,  // 61: raker.v1.RakerServer.ScrapeInstagram:output_type -> raker.v1.ScrapeResponse
+	8,  // 62: raker.v1.RakerServer.ScrapeHighlight:output_type -> raker.v1.ScrapeResponse
+	8,  // 63: raker.v1.RakerServer.ScrapeStory:output_type -> raker.v1.ScrapeResponse
+	8,  // 64: raker.v1.RakerServer.ScrapeTikTok:output_type -> raker.v1.ScrapeResponse
+	8,  // 65: raker.v1.RakerServer.ScrapeSnapchat:output_type -> raker.v1.ScrapeResponse
+	8,  // 66: raker.v1.RakerServer.ScrapeThreads:output_type -> raker.v1.ScrapeResponse
+	8,  // 67: raker.v1.RakerServer.ScrapeVSCO:output_type -> raker.v1.ScrapeResponse
+	8,  // 68: raker.v1.RakerServer.RemoveFiles:output_type -> raker.v1.ScrapeResponse
+	29, // 69: raker.v1.RakerServer.UpdateCategories:output_type -> google.protobuf.Empty
+	29, // 70: raker.v1.RakerServer.RenamePostOwner:output_type -> google.protobuf.Empty
+	8,  // 71: raker.v1.RakerServer.GetHistory:output_type -> raker.v1.ScrapeResponse
+	15, // 72: raker.v1.RakerServer.SearchHistory:output_type -> raker.v1.HistoryResponse
+	16, // 73: raker.v1.RakerServer.SearchHistoryOwners:output_type -> raker.v1.HistoryOwnersResponse
+	29, // 74: raker.v1.RakerServer.CropFile:output_type -> google.protobuf.Empty
+	29, // 75: raker.v1.RakerServer.RotateFile:output_type -> google.protobuf.Empty
+	17, // 76: raker.v1.RakerServer.DuplicateFile:output_type -> raker.v1.FileSubRequest
+	49, // [49:77] is the sub-list for method output_type
+	21, // [21:49] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_raker_v1_raker_proto_init() }
@@ -1766,15 +1872,15 @@ func file_raker_v1_raker_proto_init() {
 	file_raker_v1_raker_proto_msgTypes[6].OneofWrappers = []any{}
 	file_raker_v1_raker_proto_msgTypes[7].OneofWrappers = []any{}
 	file_raker_v1_raker_proto_msgTypes[10].OneofWrappers = []any{}
-	file_raker_v1_raker_proto_msgTypes[11].OneofWrappers = []any{}
 	file_raker_v1_raker_proto_msgTypes[12].OneofWrappers = []any{}
+	file_raker_v1_raker_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_raker_v1_raker_proto_rawDesc), len(file_raker_v1_raker_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

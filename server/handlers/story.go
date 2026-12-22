@@ -34,7 +34,7 @@ func (server *RakerServer) ScrapeStory(ctx context.Context, request *v1.UnaryScr
 			Post:       history.Post,
 			PostDate:   timestamppb.New(history.PostDate),
 			Files:      history.Files,
-			Categories: history.Categories,
+			Categories: responseCategories(request.Demo, history.Categories),
 			Incognito:  history.Incognito,
 		}, nil
 	}
@@ -97,7 +97,7 @@ func (server *RakerServer) ScrapeStory(ctx context.Context, request *v1.UnaryScr
 		Post:       history.Post,
 		PostDate:   timestamppb.New(history.PostDate),
 		Files:      history.Files,
-		Categories: history.Categories,
+		Categories: responseCategories(request.Demo, history.Categories),
 		Incognito:  history.Incognito,
 	}, nil
 }

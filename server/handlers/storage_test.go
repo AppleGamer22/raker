@@ -1108,6 +1108,41 @@ func TestRemoveFiles(t *testing.T) {
 		assert.True(t, dirExists(root, "alice", db.PostTypeInstagram, "own"))
 	})
 
+	t.Run("DemoStripsCategoriesFromResponse", func(t *testing.T) {
+		root := t.TempDir()
+		server, mock, cleanup := newMockServer(t, root)
+		defer cleanup()
+		server.NewStorageHandler(root, false)
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "own", "p1.jpg", "data1")
+		writeTestFile(t, root, "alice", db.PostTypeInstagram, "own", "p2.jpg", "data2")
+		ctx := context.WithValue(context.Background(), authenticatedUserKey, db.User{Username: "alice"})
+
+		remaining := db.History{
+			Username:   "alice",
+			PostType:   db.PostTypeInstagram,
+			PostOwner:  "own",
+			Post:       "post1",
+			PostDate:   baseTime,
+			Files:      []string{"p2.jpg"},
+			Categories: []string{"secret"},
+		}
+		mock.ExpectQuery("-- name: UpdateHistoryRemoveFile").
+			WithArgs("p1.jpg", "instagram", "post1", "own", "alice").
+			WillReturnRows(newHistoryRows(remaining))
+
+		response, err := server.RemoveFiles(ctx, &v1.RemoveFilesRequest{
+			Type:  v1.PostType_Instagram,
+			Owner: "own",
+			Post:  "post1",
+			Paths: []string{"p1.jpg"},
+			Demo:  true,
+		})
+		assert.NoError(t, err)
+		assert.Equal(t, []string{"p2.jpg"}, response.Files)
+		assert.Equal(t, []string{}, response.Categories)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
 	t.Run("RemovesLastFileRemovesHistoryAndOwnerDir", func(t *testing.T) {
 		root := t.TempDir()
 		server, mock, cleanup := newMockServer(t, root)

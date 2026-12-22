@@ -59,12 +59,14 @@ message EditUserCredentialsRequest {
 message UnaryScrapeRequest {
   string post = 1;
   optional bool incognito = 2;
+  bool demo = 3;
 }
 
 message BinaryScrapeRequest {
   string owner = 1;
   string post = 2;
   optional bool incognito = 3;
+  bool demo = 4;
 }
 
 message ScrapeResponse {
@@ -84,6 +86,7 @@ message RemoveFilesRequest {
   string owner = 2;
   string post = 3;
   repeated string paths = 4;
+  bool demo = 5;
 }
 
 message UpdateCategoriesRequest {
@@ -99,6 +102,13 @@ message RenamePostOwnerRequest {
   string new_owner = 3;
   optional string post = 4;
   bool update_all = 5;
+}
+
+message GetHistoryRequest {
+  PostType type = 1;
+  string owner = 2;
+  string post = 3;
+  bool demo = 4;
 }
 
 message HistoryOwnersRequest {
@@ -193,6 +203,7 @@ service RakerServer {
 
   rpc RenamePostOwner(RenamePostOwnerRequest) returns (google.protobuf.Empty);
 
+  rpc GetHistory(GetHistoryRequest) returns (ScrapeResponse);
   rpc SearchHistory(HistoryRequest) returns (HistoryResponse);
   rpc SearchHistoryOwners(HistoryOwnersRequest) returns (HistoryOwnersResponse);
 

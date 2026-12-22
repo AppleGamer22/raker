@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { scrapeVSCO } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
 
 const vscoSearchDefaults = {
 	owner: "",
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/vsco")({
 function VSCO() {
 	const { owner, post } = Route.useSearch();
 	const navigate = Route.useNavigate();
+	const { isDemoMode } = useDemoMode();
 	const { form, result, setResult, isPending } = useExtractorForm({
 		navigate,
 		search: { owner, post },
@@ -37,7 +39,7 @@ function VSCO() {
 		},
 		mutation: scrapeVSCO,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,
-		buildMutationArgs: ({ owner, post }) => ({ owner, post }),
+		buildMutationArgs: ({ owner, post }) => ({ owner, post, demo: isDemoMode }),
 		buildSearch: ({ owner, post }) => ({ owner, post }),
 	});
 

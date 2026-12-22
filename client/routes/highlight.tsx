@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { scrapeHighlight } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
 
 const highlightSearchDefaults = {
 	highlight: "",
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/highlight")({
 function Highlight() {
 	const { highlight } = Route.useSearch();
 	const navigate = Route.useNavigate();
+	const { isDemoMode } = useDemoMode();
 	const { form, result, setResult, isPending } = useExtractorForm({
 		navigate,
 		search: { highlight },
@@ -34,7 +36,7 @@ function Highlight() {
 		},
 		mutation: scrapeHighlight,
 		autoSubmitWhen: ({ highlight }) => highlight.length > 0,
-		buildMutationArgs: ({ highlight }) => ({ post: highlight }),
+		buildMutationArgs: ({ highlight }) => ({ post: highlight, demo: isDemoMode }),
 		buildSearch: ({ highlight }) => ({ highlight }),
 	});
 

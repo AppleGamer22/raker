@@ -12,10 +12,15 @@ import {
 	ImageIcon,
 	PencilIcon,
 } from "lucide-react";
-import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import z from "zod";
 
-import { removeFiles, renamePostOwner, updateCategories } from "@/buf/raker/v1/raker-RakerServer_connectquery";
+import {
+	getHistory,
+	removeFiles,
+	renamePostOwner,
+	updateCategories,
+} from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { PostType, type ScrapeResponse } from "@/buf/raker/v1/raker_pb";
 import { FileDisplay, FilesCarousel, FileSheet, postTypeString } from "@/components/file-display";
 import { PlatformIcon } from "@/components/post-owner-search-field";
@@ -568,6 +573,7 @@ export function Result({
 	const { isDemoMode } = useDemoMode();
 	const { confirm, DialogComponent } = useConfirmationDialog();
 	const removeFilesMutation = useMutation(removeFiles);
+	const getHistoryMutation = useMutation(getHistory);
 	const [selection, setSelection] = useState<{
 		selectedFiles: string[];
 		anchorFile: string | null;
@@ -632,6 +638,45 @@ export function Result({
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, []);
+
+	// A result fetched in demo mode carries no categories (the server strips
+	// them), and nothing refetches it when demo mode is later disabled: the
+	// result is imperative state from the extractor submit, not a query. On
+	// the demo -> non-demo transition, refetch this post and merge only its
+	// categories so the category form reflects the DB state. Re-runs are
+	// guarded by the ref (transition-only), and the merge is guarded by the
+	// post identity, so stale responses cannot land on a different post.
+	const prevIsDemoModeRef = useRef(isDemoMode);
+	useEffect(() => {
+		const wasDemoMode = prevIsDemoModeRef.current;
+		prevIsDemoModeRef.current = isDemoMode;
+		if (!wasDemoMode || isDemoMode || username === null) return;
+
+		const { postType, postOwner, post } = result;
+		(async () => {
+			try {
+				const updated = await getHistoryMutation.mutateAsync({
+					type: postType,
+					owner: postOwner,
+					post,
+					demo: false,
+				});
+				setResult((previousResult) => {
+					if (
+						previousResult === null ||
+						previousResult.postType !== postType ||
+						previousResult.postOwner !== postOwner ||
+						previousResult.post !== post
+					) {
+						return previousResult;
+					}
+					return { ...previousResult, categories: updated.categories };
+				});
+			} catch (err) {
+				Toaster.error(err as Error);
+			}
+		})();
+	}, [getHistoryMutation, isDemoMode, result.post, result.postOwner, result.postType, setResult, username]);
 
 	const isSelected = (file: string) => selection.selectedFiles.includes(file);
 
@@ -711,6 +756,7 @@ export function Result({
 				owner: result.postOwner,
 				post: result.post,
 				paths,
+				demo: isDemoMode,
 			});
 
 			setResult(updatedResult.files.length === 0 ? null : updatedResult);

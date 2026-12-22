@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { scrapeSnapchat } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
+import { useDemoMode } from "@/hooks/demo-mode-provider";
 
 const snapchatSearchDefaults = {
 	owner: "",
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/snapchat")({
 function Snapchat() {
 	const { owner, highlight } = Route.useSearch();
 	const navigate = Route.useNavigate();
+	const { isDemoMode } = useDemoMode();
 	const { form, result, setResult, isPending } = useExtractorForm({
 		navigate,
 		search: { owner, highlight },
@@ -37,7 +39,7 @@ function Snapchat() {
 		},
 		mutation: scrapeSnapchat,
 		autoSubmitWhen: ({ owner, highlight }) => owner.length > 0 || highlight.length > 0,
-		buildMutationArgs: ({ owner, highlight }) => ({ owner, post: highlight }),
+		buildMutationArgs: ({ owner, highlight }) => ({ owner, post: highlight, demo: isDemoMode }),
 		buildSearch: ({ owner, highlight }) => ({ owner, highlight }),
 	});
 

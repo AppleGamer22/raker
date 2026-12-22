@@ -49,7 +49,7 @@ func (server *RakerServer) ScrapeVSCO(ctx context.Context, request *v1.BinaryScr
 			Post:       history.Post,
 			PostDate:   timestamppb.New(history.PostDate),
 			Files:      history.Files,
-			Categories: history.Categories,
+			Categories: responseCategories(request.Demo, history.Categories),
 			Incognito:  history.Incognito,
 			Coordinates: func() *latlng.LatLng {
 				if !history.Coordinates.Valid || (history.Coordinates.Point.X == 0 && history.Coordinates.Point.Y == 0) {
@@ -122,7 +122,7 @@ func (server *RakerServer) ScrapeVSCO(ctx context.Context, request *v1.BinaryScr
 		Post:       history.Post,
 		PostDate:   timestamppb.New(history.PostDate),
 		Files:      history.Files,
-		Categories: history.Categories,
+		Categories: responseCategories(request.Demo, history.Categories),
 		Incognito:  history.Incognito,
 		Coordinates: func() *latlng.LatLng {
 			if !history.Coordinates.Valid || (history.Coordinates.Point.X == 0 && history.Coordinates.Point.Y == 0) {

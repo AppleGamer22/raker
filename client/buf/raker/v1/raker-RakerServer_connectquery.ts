@@ -115,6 +115,11 @@ export const updateCategories = RakerServer.method.updateCategories;
 export const renamePostOwner = RakerServer.method.renamePostOwner;
 
 /**
+ * @generated from rpc raker.v1.RakerServer.GetHistory
+ */
+export const getHistory = RakerServer.method.getHistory;
+
+/**
  * @generated from rpc raker.v1.RakerServer.SearchHistory
  */
 export const searchHistory = RakerServer.method.searchHistory;
