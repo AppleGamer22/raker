@@ -1023,8 +1023,8 @@ describe("HistorySearchForm", () => {
 			expect(searchHistorySpy.mock.calls[0]?.[0].owners).toEqual(["alice_ig"]);
 			expect(document.querySelectorAll('[data-slot="combobox-chip"]')).toHaveLength(1);
 
-			// Mirrors a post-owner rename updating the owners in the URL search
-			// params: the form should show the added badge and search with both owners.
+			// Mirrors an owners-only URL change (e.g. an owner badge link): the
+			// form should show the added badge and search with both owners.
 			rerenderWithProps({
 				autoSubmit: true,
 				owners: [
@@ -1043,6 +1043,82 @@ describe("HistorySearchForm", () => {
 			expect(chips).toHaveLength(2);
 			expect(chips[0]?.textContent).toContain("alice_ig");
 			expect(chips[1]?.textContent).toContain("bob_tt");
+		});
+
+		it("syncs owners into the badges without re-running the search when the next auto-submit is skipped after a rename", async () => {
+			const skipNextAutoSubmitRef = { current: false };
+			const { searchHistorySpy, rerenderWithProps } = renderHistorySearchForm({
+				autoSubmit: true,
+				skipNextAutoSubmitRef,
+				owners: [{ owner: "alice_ig", type: PostType.Instagram }],
+			});
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			});
+
+			// Mirrors History.handlePostOwnerRenamed: results already updated in
+			// place, owners in the URL updated, skip the triggered search once.
+			skipNextAutoSubmitRef.current = true;
+			rerenderWithProps({
+				autoSubmit: true,
+				skipNextAutoSubmitRef,
+				owners: [
+					{ owner: "alice_ig", type: PostType.Instagram },
+					{ owner: "bob_tt", type: PostType.TikTok },
+				],
+			});
+
+			await waitFor(() => {
+				expect(document.querySelectorAll('[data-slot="combobox-chip"]')).toHaveLength(2);
+			});
+			expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			expect(skipNextAutoSubmitRef.current).toBe(false);
+
+			// The skip is one-shot: a later pagination change searches again.
+			rerenderWithProps({
+				autoSubmit: true,
+				skipNextAutoSubmitRef,
+				owners: [
+					{ owner: "alice_ig", type: PostType.Instagram },
+					{ owner: "bob_tt", type: PostType.TikTok },
+				],
+				currentPage: 2n,
+			});
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(2);
+			});
+			expect(searchHistorySpy.mock.calls[1]?.[0].owners).toEqual(["alice_ig", "bob_tt"]);
+		});
+
+		it("does not skip the search for a non-owners change when a stale skip flag is present", async () => {
+			const skipNextAutoSubmitRef = { current: false };
+			const { searchHistorySpy, rerenderWithProps } = renderHistorySearchForm({
+				autoSubmit: true,
+				skipNextAutoSubmitRef,
+				owners: [{ owner: "alice_ig", type: PostType.Instagram }],
+			});
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			});
+
+			// A rename that leaves the URL owners unchanged never runs the
+			// auto-submit effect, so its flag can still be set when the user
+			// later changes page; that search must not be suppressed.
+			skipNextAutoSubmitRef.current = true;
+			rerenderWithProps({
+				autoSubmit: true,
+				skipNextAutoSubmitRef,
+				owners: [{ owner: "alice_ig", type: PostType.Instagram }],
+				currentPage: 2n,
+			});
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(2);
+			});
+			expect(skipNextAutoSubmitRef.current).toBe(false);
 		});
 	});
 

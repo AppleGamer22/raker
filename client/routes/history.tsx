@@ -532,6 +532,7 @@ export function HistorySearchForm({
 	pageSize = 30,
 	dates,
 	autoSubmit = true,
+	skipNextAutoSubmitRef,
 	setHistories,
 	setTotalCount,
 	setHistorySearchPending,
@@ -550,6 +551,12 @@ export function HistorySearchForm({
 	pageSize?: number;
 	dates: DateRange;
 	autoSubmit?: boolean;
+	/**
+	 * When set before an owners-only URL change (a post-owner rename syncing the
+	 * filter chips), the auto-submit effect syncs the form fields but skips
+	 * re-running the search, since the results were already updated in place.
+	 */
+	skipNextAutoSubmitRef?: { current: boolean };
 	onlyWithCoordinates?: boolean;
 	setHistories?: Dispatch<SetStateAction<ScrapeResponse[]>>;
 	setTotalCount?: Dispatch<SetStateAction<bigint>>;
@@ -581,6 +588,10 @@ export function HistorySearchForm({
 	const [isOpen, setIsOpen] = useState(false);
 
 	const lastExecutedSearch = useRef<string>("");
+	// Non-owner part of the last processed incoming search params, used to tell
+	// an owners-only change (e.g. a rename syncing the chips) from a real
+	// filter/pagination change that must re-run the search.
+	const lastNonOwnerSearchKey = useRef<string | null>(null);
 
 	const executeSearch = async (searchParams: {
 		categories: string[];
@@ -590,6 +601,11 @@ export function HistorySearchForm({
 		page: bigint;
 		dates: DateRange;
 	}) => {
+		// An explicit execution supersedes any pending rename suppression.
+		if (skipNextAutoSubmitRef) {
+			skipNextAutoSubmitRef.current = false;
+		}
+
 		const key = serializeSearchParams({
 			types: searchParams.types,
 			exclusive: searchParams.exclusive,
@@ -674,6 +690,14 @@ export function HistorySearchForm({
 		page: currentPage,
 		dates,
 	});
+	const nonOwnerIncomingSearchKey = serializeSearchParams({
+		types,
+		exclusive,
+		categories: validSearchCategories,
+		owners: [],
+		page: currentPage,
+		dates,
+	});
 
 	useEffect(() => {
 		if (!autoSubmit || isCategoriesPending || username === null) {
@@ -684,11 +708,27 @@ export function HistorySearchForm({
 			return;
 		}
 
+		// A rename only changes the owners (the result list was already updated
+		// in place), so skip re-running the search for that URL change. Any
+		// other change (pagination, filters) consumes and ignores the flag.
+		const ownersOnlyChange =
+			lastNonOwnerSearchKey.current !== null && lastNonOwnerSearchKey.current === nonOwnerIncomingSearchKey;
+		const suppressSearch = ownersOnlyChange && skipNextAutoSubmitRef?.current === true;
+		lastNonOwnerSearchKey.current = nonOwnerIncomingSearchKey;
+		if (skipNextAutoSubmitRef) {
+			skipNextAutoSubmitRef.current = false;
+		}
+
 		form.setFieldValue("types", types);
 		form.setFieldValue("exclusive", exclusive);
 		form.setFieldValue("categories", validSearchCategories);
 		form.setFieldValue("dates", dates);
 		form.setFieldValue("ownersSearchValue", owners ?? []);
+
+		if (suppressSearch) {
+			lastExecutedSearch.current = incomingSearchKey;
+			return;
+		}
 
 		executeSearch({
 			categories: validSearchCategories,
@@ -940,8 +980,8 @@ export function ownerChipsAfterPostOwnerRename(owners: OwnerPostType[], rename: 
 
 	// Renaming a single post: only that post leaves the old owner, so the old
 	// owner's chip must stay for its remaining posts. Add the new owner as an
-	// additional chip so the renamed post still matches the search query when
-	// it re-runs.
+	// additional chip so the search query reflects the renamed post (the
+	// displayed results are updated in place, without re-running the search).
 	return uniqueOwnerChips([...owners, { owner: rename.newOwner, type: rename.type }]);
 }
 
@@ -953,6 +993,7 @@ function History() {
 	const [totalCount, setTotalCount] = useState(0n);
 	const [histories, setHistories] = useState<ScrapeResponse[]>([]);
 	const [isSearching, setIsSearching] = useState(false);
+	const skipNextAutoSubmitRef = useRef(false);
 
 	useEffect(() => {
 		if (username === null) {
@@ -963,9 +1004,10 @@ function History() {
 	const handlePostOwnerRenamed = (rename: PostOwnerRename) => {
 		setHistories((previousHistories) => applyPostOwnerRenameToHistories(previousHistories, rename));
 
-		// Keep the owner filter chips in sync with the rename. The search form
-		// picks the URL change up and re-runs the filtered search in the
-		// background, and owners match with OR semantics.
+		// Keep the owner filter chips in sync with the rename via the URL, but
+		// tell the search form not to re-run the search for this owners-only
+		// change: the results above were already updated in place.
+		skipNextAutoSubmitRef.current = true;
 		return navigate({
 			search: (previousSearch) => ({
 				...previousSearch,
@@ -1004,6 +1046,7 @@ function History() {
 				currentPage={page}
 				dates={{ from, to }}
 				autoSubmit={true}
+				skipNextAutoSubmitRef={skipNextAutoSubmitRef}
 				setHistories={setHistories}
 				setTotalCount={setTotalCount}
 				setHistorySearchPending={setIsSearching}
