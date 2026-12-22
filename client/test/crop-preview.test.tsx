@@ -145,17 +145,29 @@ function expectBoxWithinImage(box: CropBoxValues) {
 	expect(box.height).toBeGreaterThanOrEqual(MIN_CROP_SIZE);
 }
 
-function expectEdgeContact(container: HTMLElement, side: "top" | "bottom" | "left" | "right") {
-	const style = container.querySelector(".crop-box")?.getAttribute("style") ?? "";
-	expect(style).toContain(`border-${side}-color`);
+// Mirrors the edge-contact border colour applied in file-display.tsx.
+const EDGE_CONTACT_COLOR = "hsl(var(--secondary))";
+const CROP_SIDES = ["top", "bottom", "left", "right"] as const;
+type CropSide = (typeof CROP_SIDES)[number];
+
+function getEdgeColor(container: HTMLElement, side: CropSide) {
+	return container.querySelector<HTMLElement>(".crop-box")?.style.getPropertyValue(`border-${side}-color`) ?? "";
+}
+
+function expectEdgeContact(container: HTMLElement, side: CropSide) {
+	expect(getEdgeColor(container, side)).toBe(EDGE_CONTACT_COLOR);
 }
 
 function expectNoEdgeContact(container: HTMLElement) {
-	const style = container.querySelector(".crop-box")?.getAttribute("style") ?? "";
-	expect(style).not.toContain("border-top-color");
-	expect(style).not.toContain("border-bottom-color");
-	expect(style).not.toContain("border-left-color");
-	expect(style).not.toContain("border-right-color");
+	for (const side of CROP_SIDES) {
+		expect(getEdgeColor(container, side)).toBe("");
+	}
+}
+
+function expectOnlyEdgeContact(container: HTMLElement, touching: CropSide) {
+	for (const side of CROP_SIDES) {
+		expect(getEdgeColor(container, side)).toBe(side === touching ? EDGE_CONTACT_COLOR : "");
+	}
 }
 
 function dragCropBox(container: HTMLElement, from: { x: number; y: number }, to: { x: number; y: number }, button = 0) {
@@ -387,6 +399,37 @@ describe("CropPreview", () => {
 		const req = await saveCrop(cropSpy, onCropChange);
 		expect(req.corner1).toMatchObject({ x: 0, y: 0 });
 		expect(req.corner2).toMatchObject({ x: 600, y: 500 });
+	});
+
+	it("changes only the touched side's border colour when a single side touches the image edge", () => {
+		const { container } = renderCrop();
+		loadImage(container);
+		// Box is 300x250 at (50, 30) on a 500x400 image, touching no edge.
+		shrinkAndMoveCropBox(container);
+		expectNoEdgeContact(container);
+
+		// Top edge only.
+		dragCropBox(container, { x: 60, y: 40 }, { x: 60, y: -100 });
+		expect(getCropBox(container)).toEqual({ x: 50, y: 0, width: 300, height: 250, right: 350, bottom: 250 });
+		expectOnlyEdgeContact(container, "top");
+
+		// Back off the top, then left edge only.
+		dragCropBox(container, { x: 60, y: 10 }, { x: 60, y: 40 });
+		dragCropBox(container, { x: 60, y: 40 }, { x: -500, y: 40 });
+		expect(getCropBox(container)).toEqual({ x: 0, y: 30, width: 300, height: 250, right: 300, bottom: 280 });
+		expectOnlyEdgeContact(container, "left");
+
+		// Back off the left, then bottom edge only.
+		dragCropBox(container, { x: 10, y: 40 }, { x: 60, y: 40 });
+		dragCropBox(container, { x: 60, y: 40 }, { x: 60, y: 1000 });
+		expect(getCropBox(container)).toEqual({ x: 50, y: 150, width: 300, height: 250, right: 350, bottom: 400 });
+		expectOnlyEdgeContact(container, "bottom");
+
+		// Back off the bottom, then right edge only.
+		dragCropBox(container, { x: 60, y: 160 }, { x: 60, y: 40 });
+		dragCropBox(container, { x: 60, y: 40 }, { x: 1000, y: 40 });
+		expect(getCropBox(container)).toEqual({ x: 200, y: 30, width: 300, height: 250, right: 500, bottom: 280 });
+		expectOnlyEdgeContact(container, "right");
 	});
 
 	it("resizing with the se handle past the image edge caps the box at the image bounds", async () => {
