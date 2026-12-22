@@ -1009,6 +1009,41 @@ describe("HistorySearchForm", () => {
 			});
 			expect(searchHistorySpy.mock.calls[0]?.[0].owners).toEqual(["bob_tt"]);
 		});
+
+		it("syncs updated owners from props into the search field badges and re-runs the search", async () => {
+			const { searchHistorySpy, rerenderWithProps } = renderHistorySearchForm({
+				autoSubmit: true,
+				owners: [{ owner: "alice_ig", type: PostType.Instagram }],
+			});
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+				expect(screen.getByTestId("total-count").textContent).toBe("2");
+			});
+			expect(searchHistorySpy.mock.calls[0]?.[0].owners).toEqual(["alice_ig"]);
+			expect(document.querySelectorAll('[data-slot="combobox-chip"]')).toHaveLength(1);
+
+			// Mirrors a post-owner rename updating the owners in the URL search
+			// params: the form should show the added badge and search with both owners.
+			rerenderWithProps({
+				autoSubmit: true,
+				owners: [
+					{ owner: "alice_ig", type: PostType.Instagram },
+					{ owner: "bob_tt", type: PostType.TikTok },
+				],
+			});
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(2);
+				expect(screen.getByTestId("total-count").textContent).toBe("3");
+			});
+			expect(searchHistorySpy.mock.calls[1]?.[0].owners).toEqual(["alice_ig", "bob_tt"]);
+
+			const chips = document.querySelectorAll('[data-slot="combobox-chip"]');
+			expect(chips).toHaveLength(2);
+			expect(chips[0]?.textContent).toContain("alice_ig");
+			expect(chips[1]?.textContent).toContain("bob_tt");
+		});
 	});
 
 	describe("combined filters, callbacks, and error handling", () => {

@@ -140,8 +140,17 @@ function OwnerSearchCombobox({
 			items={term.length > 0 ? [term, ...options] : options}
 			value={selected}
 			onValueChange={(value) => {
-				if (value !== null) {
-					onSelectedChange(value);
+				if (value === null) {
+					return;
+				}
+				const removedOwners = selected.filter(
+					(item) => !value.some((next) => next.owner === item.owner && next.type === item.type),
+				);
+				onSelectedChange(value);
+				// Deleting a chip keeps its text in the input so the owner can be edited.
+				const removedOwner = removedOwners.at(-1);
+				if (removedOwner) {
+					void onTermChange(removedOwner.owner);
 				}
 			}}
 		>
@@ -169,6 +178,16 @@ function OwnerSearchCombobox({
 								placeholder={placeholder}
 								value={term}
 								onBlur={onInputBlur}
+								onKeyDown={(e) => {
+									// Base UI removes the last chip on Backspace in this same
+									// event, and the removed owner's text is restored to the
+									// input. Prevent the browser from then applying that
+									// Backspace to the restored text and deleting its last
+									// character.
+									if (e.key === "Backspace" && term === "" && selected.length > 0) {
+										e.preventDefault();
+									}
+								}}
 								onChange={(e) => {
 									void onTermChange(e.target.value);
 								}}

@@ -49,6 +49,23 @@ import { editFileTypesRegexp, timestampFormat, Toaster } from "@/lib/utils";
 import { cn, writeClipboard, defaultPostTypes, inPWA, uniqueArraysEqualAsSets } from "@/lib/utils";
 import { HistoryPostCategoryForm } from "@/routes/history";
 
+export interface PostOwnerRename {
+	type: PostType;
+	oldOwner: string;
+	newOwner: string;
+	/** Only set when a single post was renamed instead of every post under the owner (`updateAll`). */
+	post?: string;
+	updateAll: boolean;
+}
+
+/** Apply a rename to a single result (e.g. in the extractor), returning it unchanged when it does not match. */
+export function applyPostOwnerRename(result: ScrapeResponse | null, rename: PostOwnerRename): ScrapeResponse | null {
+	if (result === null || result.postType !== rename.type || result.postOwner !== rename.oldOwner) {
+		return result;
+	}
+	return { ...result, postOwner: rename.newOwner };
+}
+
 export function ResultLink({ result, children }: { result: ScrapeResponse; children: ReactNode }) {
 	const target = inPWA() ? undefined : "_blank";
 
@@ -172,15 +189,22 @@ export function PostOwnerContextMenuContent({
 	result,
 	categories,
 	exclusive,
+	onRenamed,
+	onRenamePendingChange,
+	onCloseRequest,
 }: {
 	result: ScrapeResponse;
 	categories: string[];
 	exclusive: boolean;
+	onRenamed?: (rename: PostOwnerRename) => void | Promise<void>;
+	onRenamePendingChange?: (pending: boolean) => void;
+	onCloseRequest?: () => void;
 }) {
 	const target = inPWA() ? undefined : "_blank";
 	const { promptEdit, DialogComponent: EditConfirmDialog } = useEditPostOwnerDialog();
 	const { confirm, DialogComponent: ConfirmDialog } = useConfirmationDialog();
 	const renamePostOwnerMutation = useMutation(renamePostOwner);
+	const [isRenameInProgress, setIsRenameInProgress] = useState(false);
 	return (
 		<>
 			<EditConfirmDialog />
@@ -198,7 +222,7 @@ export function PostOwnerContextMenuContent({
 						}}
 						target={target}
 					>
-						<ContextMenuItem>
+						<ContextMenuItem disabled={isRenameInProgress}>
 							<ExternalLinkIcon /> History Results
 						</ContextMenuItem>
 					</Link>
@@ -223,19 +247,27 @@ export function PostOwnerContextMenuContent({
 								}
 							})()}
 						>
-							<ContextMenuItem>
+							<ContextMenuItem disabled={isRenameInProgress}>
 								<PlatformIcon type={result.postType} /> Open Profile
 							</ContextMenuItem>
 						</a>
 					)}
-					<ContextMenuItem onClick={() => writeClipboard(result.postOwner)}>
+					<ContextMenuItem disabled={isRenameInProgress} onClick={() => writeClipboard(result.postOwner)}>
 						<CopyIcon /> Copy
 					</ContextMenuItem>
 					{result.postType > -1 && Boolean(result.post) && (
 						<ContextMenuItem
-							disabled={renamePostOwnerMutation.isPending}
+							disabled={isRenameInProgress || renamePostOwnerMutation.isPending}
+							closeOnClick={!onCloseRequest}
 							onClick={async () => {
 								try {
+									// Tell the controlled wrapper the rename flow is pending
+									// before the edit/confirm dialogs open, so it keeps the
+									// popover open: pointer presses on those dialogs are outside
+									// presses for the context menu and would otherwise dismiss
+									// it (and its progress bar) before the mutation even starts.
+									// The progress bar itself starts with the mutation below.
+									onRenamePendingChange?.(true);
 									const updated = await promptEdit({
 										initialPostOwner: result.postOwner,
 										post: result.post,
@@ -259,25 +291,76 @@ export function PostOwnerContextMenuContent({
 									// User canceled
 									if (!sure) return;
 
-									await renamePostOwnerMutation.mutateAsync({
+									const rename: PostOwnerRename = {
 										type: result.postType,
 										oldOwner: result.postOwner,
 										newOwner: updated.postOwner,
 										post: updated.updateAll ? undefined : result.post,
 										updateAll: updated.updateAll,
-									});
-									location.reload();
+									};
+
+									setIsRenameInProgress(true);
+									await renamePostOwnerMutation.mutateAsync(rename);
+									await onRenamed?.(rename);
 								} catch (err) {
 									Toaster.error(err as Error);
+								} finally {
+									setIsRenameInProgress(false);
+									onRenamePendingChange?.(false);
+									onCloseRequest?.();
 								}
 							}}
 						>
 							<PencilIcon /> Rename Post Owner
 						</ContextMenuItem>
 					)}
+					{isRenameInProgress && (
+						<div className="px-1.5 pt-2 pb-1">
+							<Progress value={null} aria-label="Renaming post owner" />
+						</div>
+					)}
 				</ContextMenuGroup>
 			</ContextMenuContent>
 		</>
+	);
+}
+
+export function PostOwnerContextMenu({
+	result,
+	categories,
+	exclusive,
+	onRenamed,
+	children,
+}: {
+	result: ScrapeResponse;
+	categories: string[];
+	exclusive: boolean;
+	onRenamed?: (rename: PostOwnerRename) => void | Promise<void>;
+	children: ReactNode;
+}) {
+	const [open, setOpen] = useState(false);
+	const [isRenaming, setIsRenaming] = useState(false);
+
+	return (
+		<ContextMenu
+			open={open}
+			onOpenChange={(nextOpen) => {
+				// Keep the popover visible while the rename and result UI update run.
+				if (nextOpen || !isRenaming) {
+					setOpen(nextOpen);
+				}
+			}}
+		>
+			<ContextMenuTrigger>{children}</ContextMenuTrigger>
+			<PostOwnerContextMenuContent
+				result={result}
+				categories={categories}
+				exclusive={exclusive}
+				onRenamed={onRenamed}
+				onRenamePendingChange={setIsRenaming}
+				onCloseRequest={() => setOpen(false)}
+			/>
+		</ContextMenu>
 	);
 }
 
@@ -286,11 +369,13 @@ export function ResultHeader({
 	categories,
 	exclusive,
 	showPost,
+	onRenamed,
 }: {
 	result: ScrapeResponse;
 	categories: string[];
 	exclusive: boolean;
 	showPost?: boolean;
+	onRenamed?: (rename: PostOwnerRename) => void | Promise<void>;
 }) {
 	const target = inPWA() ? undefined : "_blank";
 
@@ -312,14 +397,11 @@ export function ResultHeader({
 				</Link>
 			</Badge>
 			<span>/</span>
-			<ContextMenu>
-				<ContextMenuTrigger>
-					<Badge variant="secondary">
-						<code className="align-middle leading-none">{result.postOwner}</code>
-					</Badge>
-				</ContextMenuTrigger>
-				<PostOwnerContextMenuContent result={result} categories={categories} exclusive={exclusive} />
-			</ContextMenu>
+			<PostOwnerContextMenu result={result} categories={categories} exclusive={exclusive} onRenamed={onRenamed}>
+				<Badge variant="secondary">
+					<code className="align-middle leading-none">{result.postOwner}</code>
+				</Badge>
+			</PostOwnerContextMenu>
 			<span>/</span>
 			<ContextMenu>
 				<ContextMenuTrigger>
@@ -650,7 +732,14 @@ export function Result({
 				</div>
 			)}
 			<div className="max-w-full">
-				<ResultHeader categories={availableCategories} exclusive={false} result={result} />
+				<ResultHeader
+					categories={availableCategories}
+					exclusive={false}
+					result={result}
+					onRenamed={(rename) => {
+						setResult((previousResult) => applyPostOwnerRename(previousResult, rename));
+					}}
+				/>
 			</div>
 			<Label>{timestampFormat(result.postDate!)}</Label>
 			{!isDemoMode && (

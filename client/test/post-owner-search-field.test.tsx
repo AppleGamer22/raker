@@ -185,6 +185,32 @@ describe("PostOwnerSearchField (multiple)", () => {
 
 		await waitFor(() => {
 			expect(parsedMultiValue()).toEqual([]);
+			// Deleting a chip leaves its text in the input for editing.
+			expect(ownerInput.value).toBe("alice_ig");
+		});
+	});
+
+	it("restores the full removed chip text when Backspace deletes the chip", async () => {
+		const { transport } = createOwnersServer();
+		renderWithProviders(
+			<MultiHarness
+				initial={[{ owner: "alice_ig", type: PostType.Instagram }]}
+				getQueryContext={() => defaultContext}
+			/>,
+			transport,
+		);
+
+		const ownerInput = screen.getByPlaceholderText<HTMLInputElement>("post owner search");
+		expect(ownerInput.value).toBe("");
+
+		// Preventing the Backspace default is essential: otherwise the browser
+		// applies it to the owner text restored during this same keydown.
+		const notPrevented = fireEvent.keyDown(ownerInput, { key: "Backspace" });
+		expect(notPrevented).toBe(false);
+
+		await waitFor(() => {
+			expect(parsedMultiValue()).toEqual([]);
+			expect(ownerInput.value).toBe("alice_ig");
 		});
 	});
 
@@ -212,7 +238,7 @@ describe("PostOwnerSearchField (multiple)", () => {
 });
 
 describe("SinglePostOwnerSearchField", () => {
-	it("shows the initial owner as one badge, replaces it with a picked suggestion, and clears on remove", async () => {
+	it("shows the initial owner as one badge, replaces it with a picked suggestion, and keeps the removed chip's text for editing", async () => {
 		const { transport, searchHistoryOwnersSpy } = createOwnersServer();
 		renderWithProviders(
 			<SingleHarness
@@ -258,7 +284,9 @@ describe("SinglePostOwnerSearchField", () => {
 		fireEvent.click(removeBtn);
 
 		await waitFor(() => {
-			expect(screen.getByTestId("single-value").textContent).toBe("");
+			// Deleting the chip leaves its text in the input so the owner can be edited.
+			expect(screen.getByTestId("single-value").textContent).toBe("alice_ig");
+			expect(ownerInput.value).toBe("alice_ig");
 			expect(document.querySelector('[data-slot="combobox-chip"]')).toBeNull();
 		});
 	});

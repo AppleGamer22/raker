@@ -17,13 +17,14 @@ import z from "zod";
 maplibregl.setWorkerUrl(new URL(workerURL, document.baseURI).href);
 
 import { PostType, type ScrapeResponse } from "@/buf/raker/v1/raker_pb";
+import { applyPostOwnerRename } from "@/components/result";
 import { CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useTheme } from "@/hooks/theme-provider";
 import { useUser } from "@/hooks/user-provider";
 import { inPWA, primaryColor } from "@/lib/utils";
 
-import { HistoryCard, historySearchDefaults, HistorySearchForm } from "./history";
+import { applyPostOwnerRenameToHistories, HistoryCard, historySearchDefaults, HistorySearchForm } from "./history";
 
 export const Route = createFileRoute("/map")({
 	component: MapSearch,
@@ -200,11 +201,21 @@ function MapSearch() {
 						>
 							<div className="relative max-w-62 animate-in rounded-md border bg-popover p-3 text-popover-foreground shadow-md duration-200 ease-out fade-in-0 zoom-in-95">
 								<HistoryCard
-									key={`${selectedPoint.postType}-${selectedPoint.postOwner}-${selectedPoint.post}`}
+									// Keyed without the owner so renaming does not remount the
+									// card (and its in-flight rename popover/progress).
+									key={`${selectedPoint.postType}-${selectedPoint.post}`}
 									history={selectedPoint}
 									exclusive={exclusive}
 									linkTarget={linkTarget}
 									username={username ?? undefined}
+									onRenamed={(rename) => {
+										setHistories((previousHistories) =>
+											applyPostOwnerRenameToHistories(previousHistories, rename),
+										);
+										setSelectedPoint((previousPoint) =>
+											applyPostOwnerRename(previousPoint, rename),
+										);
+									}}
 								/>
 							</div>
 						</Popup>

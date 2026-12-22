@@ -17,6 +17,7 @@ import {
 	PostOwnerContextMenuContent,
 	PostTypeIconLabel,
 	ResultHeader,
+	type PostOwnerRename,
 } from "@/components/result";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -399,22 +400,43 @@ export function HistoryCard({
 	username,
 	exclusive,
 	linkTarget,
+	onRenamed,
 }: {
 	history: ScrapeResponse;
 	username: string | undefined;
 	exclusive: boolean;
 	linkTarget: string | undefined;
+	onRenamed?: (rename: PostOwnerRename) => void | Promise<void>;
 }) {
 	const { categories: availableCategories } = useUser();
 	const { isDemoMode } = useDemoMode();
 	const [result, setResult] = useState(history);
 	const [open, setOpen] = useState(false);
 
+	// Adopt new history props (e.g. an owner rename or a fresh search result)
+	// into the local result used for the category sheet and file URLs. The
+	// parent keeps this card mounted across a rename by keying it on
+	// type + post only, so the in-flight owner popover and its progress bar
+	// are not unmounted while the rename's UI update finishes.
+	const [prevHistory, setPrevHistory] = useState(history);
+	if (prevHistory !== history) {
+		setPrevHistory(history);
+		setResult(history);
+	}
+
 	return (
-		<Card key={`post-${history.postType}-${history.postOwner}-${history.post}`}>
+		// Keyed without the owner: changing it on rename would remount the card
+		// and unmount the in-flight rename popover/progress bar.
+		<Card key={`post-${history.postType}-${history.post}`}>
 			<CardHeader className="w-full wrap-break-word">
 				<div className="flex max-w-full flex-wrap items-center gap-x-1 gap-y-1 leading-none">
-					<ResultHeader result={history} categories={availableCategories} exclusive={exclusive} showPost />
+					<ResultHeader
+						result={history}
+						categories={availableCategories}
+						exclusive={exclusive}
+						showPost
+						onRenamed={onRenamed}
+					/>
 					<label className="basis-full">{timestampFormat(history.postDate!)}</label>
 					{!isDemoMode && (
 						<span className="inline-flex flex-wrap items-center gap-1">
@@ -872,6 +894,57 @@ export function HistorySearchForm({
 	);
 }
 
+/** Apply a rename to history results in place: every post under the old owner for a rename-all, otherwise only the renamed post. */
+export function applyPostOwnerRenameToHistories(
+	histories: ScrapeResponse[],
+	rename: PostOwnerRename,
+): ScrapeResponse[] {
+	return histories.map((history) => {
+		const matches =
+			history.postType === rename.type &&
+			history.postOwner === rename.oldOwner &&
+			(rename.updateAll || history.post === rename.post);
+		return matches ? { ...history, postOwner: rename.newOwner } : history;
+	});
+}
+
+function uniqueOwnerChips(chips: OwnerPostType[]): OwnerPostType[] {
+	return chips.filter(
+		(chip, index, all) =>
+			all.findIndex((other) => other.owner === chip.owner && other.type === chip.type) === index,
+	);
+}
+
+/**
+ * Update the owner filter chips after a rename. A chip is identified by its
+ * owner + type pair (the same pair the search field uses to exclude
+ * already-selected owners), so renaming can collapse two chips onto the same
+ * pair — e.g. renaming old -> new when a new-owner chip is already present,
+ * or undoing a rename back to an owner that is still in the query. Drop those
+ * duplicates, keeping the first occurrence.
+ */
+export function ownerChipsAfterPostOwnerRename(owners: OwnerPostType[], rename: PostOwnerRename): OwnerPostType[] {
+	if (rename.updateAll) {
+		// Renaming every post under the old owner: update only the chip that
+		// exactly matches the renamed owner and post type. Chips with other
+		// types or the "any type" wildcard stay: posts of those types are
+		// still owned by the old owner.
+		return uniqueOwnerChips(
+			owners.map((chip) =>
+				chip.owner === rename.oldOwner && chip.type === rename.type
+					? { ...chip, owner: rename.newOwner }
+					: chip,
+			),
+		);
+	}
+
+	// Renaming a single post: only that post leaves the old owner, so the old
+	// owner's chip must stay for its remaining posts. Add the new owner as an
+	// additional chip so the renamed post still matches the search query when
+	// it re-runs.
+	return uniqueOwnerChips([...owners, { owner: rename.newOwner, type: rename.type }]);
+}
+
 function History() {
 	const { types, exclusive, categories, owners, page, from, to } = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
@@ -886,6 +959,21 @@ function History() {
 			navigate({ to: "/", replace: true });
 		}
 	}, [navigate, username]);
+
+	const handlePostOwnerRenamed = (rename: PostOwnerRename) => {
+		setHistories((previousHistories) => applyPostOwnerRenameToHistories(previousHistories, rename));
+
+		// Keep the owner filter chips in sync with the rename. The search form
+		// picks the URL change up and re-runs the filtered search in the
+		// background, and owners match with OR semantics.
+		return navigate({
+			search: (previousSearch) => ({
+				...previousSearch,
+				owners: ownerChipsAfterPostOwnerRename(previousSearch.owners, rename),
+			}),
+			replace: true,
+		});
+	};
 
 	const historyPageinationButtons = (
 		<>
@@ -939,11 +1027,14 @@ function History() {
 			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				{histories.map((history) => (
 					<HistoryCard
-						key={`${history.postType}-${history.postOwner}-${history.post}`}
+						// Keyed without the owner so renaming a post's owner does not
+						// remount the card (and its in-flight rename popover/progress).
+						key={`${history.postType}-${history.post}`}
 						history={history}
 						exclusive={exclusive}
 						linkTarget={linkTarget}
 						username={username ?? undefined}
+						onRenamed={handlePostOwnerRenamed}
 					/>
 				))}
 			</div>
