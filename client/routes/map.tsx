@@ -1,15 +1,17 @@
 import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router";
+import { XIcon } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerURL from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { useMemo, useState, useCallback, createElement, type ComponentProps } from "react";
+import { useMemo, useState, useCallback, useRef, useId, createElement, type ComponentProps } from "react";
 import Map, {
 	Popup,
 	Source,
 	Layer,
 	type LayerProps,
 	type MapLayerMouseEvent,
+	type MapRef,
 	NavigationControl,
 } from "react-map-gl/maplibre";
 import z from "zod";
@@ -17,9 +19,12 @@ import z from "zod";
 maplibregl.setWorkerUrl(new URL(workerURL, document.baseURI).href);
 
 import { PostType, type ScrapeResponse } from "@/buf/raker/v1/raker_pb";
-import { applyPostOwnerRename } from "@/components/result";
+import { PaginatedHistoryGrid } from "@/components/paginated-history-grid";
+import { applyPostOwnerRename, type PostOwnerRename } from "@/components/result";
+import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/hooks/theme-provider";
 import { useUser } from "@/hooks/user-provider";
 import { inPWA, primaryColor } from "@/lib/utils";
@@ -80,7 +85,25 @@ function MapSearch() {
 	const [_totalCount, setTotalCount] = useState(0n);
 	const [isSearching, setIsSearching] = useState(false);
 	const [selectedPoint, setSelectedPoint] = useState<ScrapeResponse | null>(null);
+	const [selectedCluster, setSelectedCluster] = useState<{ id: number; histories: ScrapeResponse[] } | null>(null);
+	// Toggling clustering off closes the panel: without clusters there are no
+	// cluster features to select, and every point renders as its own marker.
+	const [isClusteringEnabled, setIsClusteringEnabled] = useState(true);
+	const clustersSwitchId = useId();
 	const [cursor, setCursor] = useState<string>("");
+	const mapRef = useRef<MapRef>(null);
+
+	const handleClusterRenamed = useCallback((rename: PostOwnerRename) => {
+		setHistories((previousHistories) => applyPostOwnerRenameToHistories(previousHistories, rename));
+		setSelectedCluster((previousCluster) =>
+			previousCluster
+				? {
+						...previousCluster,
+						histories: applyPostOwnerRenameToHistories(previousCluster.histories, rename),
+					}
+				: previousCluster,
+		);
+	}, []);
 
 	const geojsonData = useMemo(() => {
 		return {
@@ -100,6 +123,7 @@ function MapSearch() {
 		return {
 			id: "markers-layer",
 			type: "circle",
+			filter: ["!", ["has", "point_count"]],
 			paint: {
 				"circle-radius": 6,
 				"circle-color": primaryColor,
@@ -109,6 +133,39 @@ function MapSearch() {
 		};
 	}, [computedTheme]);
 
+	const clusterLayerStyle = useMemo<LayerProps>(() => {
+		return {
+			id: "clusters",
+			type: "circle",
+			filter: ["has", "point_count"],
+			paint: {
+				"circle-color": primaryColor,
+				"circle-opacity": 0.9,
+				"circle-radius": ["step", ["get", "point_count"], 14, 10, 18, 30, 24],
+				"circle-stroke-width": 2,
+				"circle-stroke-color": computedTheme === "dark" ? "white" : "black",
+			},
+		};
+	}, [computedTheme]);
+
+	// The primary color is dark in both themes, so the cluster count is always
+	// white regardless of the computed theme.
+	const clusterCountLayerStyle = useMemo<LayerProps>(() => {
+		return {
+			id: "cluster-count",
+			type: "symbol",
+			filter: ["has", "point_count"],
+			layout: {
+				"text-field": ["get", "point_count_abbreviated"],
+				"text-font": ["Noto Sans Regular"],
+				"text-size": 12,
+			},
+			paint: {
+				"text-color": "#ffffff",
+			},
+		};
+	}, []);
+
 	const mapStyle =
 		computedTheme === "dark"
 			? "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
@@ -117,13 +174,53 @@ function MapSearch() {
 	const onClick = useCallback(
 		(event: MapLayerMouseEvent) => {
 			const feature = event.features?.[0];
-			if (feature) {
-				const historyIndex = feature.properties?.i as number;
-				if (historyIndex !== undefined && histories[historyIndex]) {
-					setSelectedPoint(histories[historyIndex]);
-				}
-			} else {
+			if (!feature) {
 				setSelectedPoint(null);
+				return;
+			}
+
+			if (feature.properties?.cluster) {
+				const clusterId = feature.properties.cluster_id as number;
+				const source = mapRef.current?.getSource("markers-source");
+				if (!(source instanceof maplibregl.GeoJSONSource)) {
+					return;
+				}
+
+				// Open a sidebar with the cluster's posts and ease out to the zoom
+				// level at which the cluster splits into its points.
+				Promise.all([
+					source.getClusterLeaves(clusterId, Infinity, 0),
+					source.getClusterExpansionZoom(clusterId),
+				])
+					.then(([leaves, expansionZoom]) => {
+						setSelectedCluster({
+							id: clusterId,
+							histories: leaves
+								.map((leaf) => {
+									const historyIndex = leaf.properties?.i as number | undefined;
+									return historyIndex === undefined ? undefined : histories[historyIndex];
+								})
+								.filter((history) => history !== undefined),
+						});
+						setSelectedPoint(null);
+						if (feature.geometry.type === "Point") {
+							mapRef.current?.easeTo({
+								center: [feature.geometry.coordinates[0], feature.geometry.coordinates[1]],
+								zoom: expansionZoom,
+								duration: 500,
+							});
+						}
+					})
+					.catch(() => {
+						// The cluster can vanish before the async source read finishes,
+						// e.g. when a new search replaced the source data.
+					});
+				return;
+			}
+
+			const historyIndex = feature.properties?.i as number | undefined;
+			if (historyIndex !== undefined && histories[historyIndex]) {
+				setSelectedPoint(histories[historyIndex]);
 			}
 		},
 		[histories],
@@ -133,7 +230,13 @@ function MapSearch() {
 	const onMouseLeave = useCallback(() => setCursor(""), []);
 
 	return (
-		<CardContent className="flex h-[calc(100dvh-2*var(--header-height))] flex-col overflow-hidden sm:h-[calc(100dvh-var(--header-height))]">
+		// The root Card only sets a minimum height, which browsers treat as an
+		// indefinite height: flex and percentage children below it would fall
+		// back to content sizing, overflowing the viewport. This explicit
+		// height (the Card's minimum minus its vertical padding) re-establishes
+		// a definite height chain so the map fills the space below the search
+		// form and the cluster panel is contained, without page scrollbars.
+		<CardContent className="flex h-[calc(100dvh-var(--header-height)-3.1rem)] flex-col overflow-hidden md:h-[calc(100dvh-3rem)]">
 			<HistorySearchForm
 				owners={owners}
 				categories={categories}
@@ -146,6 +249,8 @@ function MapSearch() {
 				setTotalCount={setTotalCount}
 				setHistorySearchPending={setIsSearching}
 				onSearchSubmit={async ({ categories, exclusive, ownersSearchValue, types, page, dates }) => {
+					// A new search replaces the results the cluster was built from.
+					setSelectedCluster(null);
 					await navigate({
 						search: {
 							types,
@@ -164,63 +269,123 @@ function MapSearch() {
 				onlyWithCoordinates
 			/>
 			{isSearching && <Progress className="pt-2" value={null} />}
-			<div className="relative isolate min-h-0 flex-1 overflow-hidden rounded-xl">
-				<Map
-					mapLib={maplibregl}
-					initialViewState={{
-						longitude: 0,
-						latitude: 0,
-						zoom: 2,
-					}}
-					mapStyle={mapStyle}
-					interactiveLayerIds={["markers-layer"]}
-					onClick={onClick}
-					onMouseEnter={onMouseEnter}
-					onMouseLeave={onMouseLeave}
-					cursor={cursor}
-					attributionControl={false}
-					renderWorldCopies={false}
-				>
-					<CleanSource id="markers-source" type="geojson" data={geojsonData}>
-						<CleanLayer {...layerStyle} />
-					</CleanSource>
-
-					<NavigationControl position="bottom-right" />
-
-					{selectedPoint && (
-						<Popup
-							longitude={selectedPoint.coordinates?.longitude ?? 0}
-							latitude={selectedPoint.coordinates?.latitude ?? 0}
-							onClose={() => setSelectedPoint(null)}
-							closeOnClick={true}
-							closeButton={false}
-							focusAfterOpen={false}
-							offset={10}
-							maxWidth="none"
-							className="[&_.maplibregl-popup-content]:bg-transparent [&_.maplibregl-popup-content]:p-0 [&_.maplibregl-popup-content]:shadow-none [&_.maplibregl-popup-tip]:hidden"
+			<div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
+				<div className="relative isolate min-h-0 flex-1 overflow-hidden rounded-xl">
+					<label
+						htmlFor={clustersSwitchId}
+						className="absolute top-3 right-3 z-10 flex cursor-pointer items-center gap-2 rounded-md border bg-popover px-3 py-2 text-popover-foreground shadow-md"
+					>
+						<span className="text-xs font-medium">Clusters</span>
+						<Switch
+							id={clustersSwitchId}
+							checked={isClusteringEnabled}
+							onCheckedChange={(checked) => {
+								setIsClusteringEnabled(checked);
+								if (!checked) {
+									setSelectedCluster(null);
+								}
+							}}
+						/>
+					</label>
+					<Map
+						ref={mapRef}
+						mapLib={maplibregl}
+						initialViewState={{
+							longitude: 0,
+							latitude: 0,
+							zoom: 2,
+						}}
+						mapStyle={mapStyle}
+						interactiveLayerIds={
+							isClusteringEnabled ? ["clusters", "cluster-count", "markers-layer"] : ["markers-layer"]
+						}
+						onClick={onClick}
+						onMouseEnter={onMouseEnter}
+						onMouseLeave={onMouseLeave}
+						cursor={cursor}
+						attributionControl={false}
+						renderWorldCopies={false}
+					>
+						{/* The source is keyed by the clustering state: react-map-gl only
+							applies data updates to a geojson source, so toggling cluster
+							options requires re-creating it. */}
+						<CleanSource
+							key={isClusteringEnabled ? "clustered" : "unclustered"}
+							id="markers-source"
+							type="geojson"
+							data={geojsonData}
+							cluster={isClusteringEnabled}
+							clusterRadius={40}
+							clusterMaxZoom={14}
 						>
-							<div className="relative max-w-62 animate-in rounded-md border bg-popover p-3 text-popover-foreground shadow-md duration-200 ease-out fade-in-0 zoom-in-95">
-								<HistoryCard
-									// Keyed without the owner so renaming does not remount the
-									// card (and its in-flight rename popover/progress).
-									key={`${selectedPoint.postType}-${selectedPoint.post}`}
-									history={selectedPoint}
-									exclusive={exclusive}
-									linkTarget={linkTarget}
-									username={username ?? undefined}
-									onRenamed={(rename) => {
-										setHistories((previousHistories) =>
-											applyPostOwnerRenameToHistories(previousHistories, rename),
-										);
-										setSelectedPoint((previousPoint) =>
-											applyPostOwnerRename(previousPoint, rename),
-										);
-									}}
-								/>
-							</div>
-						</Popup>
-					)}
-				</Map>
+							{isClusteringEnabled && <CleanLayer {...clusterLayerStyle} />}
+							{isClusteringEnabled && <CleanLayer {...clusterCountLayerStyle} />}
+							<CleanLayer {...layerStyle} />
+						</CleanSource>
+
+						<NavigationControl position="bottom-right" />
+
+						{selectedPoint && (
+							<Popup
+								longitude={selectedPoint.coordinates?.longitude ?? 0}
+								latitude={selectedPoint.coordinates?.latitude ?? 0}
+								onClose={() => setSelectedPoint(null)}
+								closeOnClick={true}
+								closeButton={false}
+								focusAfterOpen={false}
+								offset={10}
+								maxWidth="none"
+								className="[&_.maplibregl-popup-content]:bg-transparent [&_.maplibregl-popup-content]:p-0 [&_.maplibregl-popup-content]:shadow-none [&_.maplibregl-popup-tip]:hidden"
+							>
+								<div className="relative max-w-62 animate-in rounded-md border bg-popover p-3 text-popover-foreground shadow-md duration-200 ease-out fade-in-0 zoom-in-95">
+									<HistoryCard
+										// Keyed without the owner so renaming does not remount the
+										// card (and its in-flight rename popover/progress).
+										key={`${selectedPoint.postType}-${selectedPoint.post}`}
+										history={selectedPoint}
+										exclusive={exclusive}
+										linkTarget={linkTarget}
+										username={username ?? undefined}
+										onRenamed={(rename) => {
+											setHistories((previousHistories) =>
+												applyPostOwnerRenameToHistories(previousHistories, rename),
+											);
+											setSelectedPoint((previousPoint) =>
+												applyPostOwnerRename(previousPoint, rename),
+											);
+										}}
+									/>
+								</div>
+							</Popup>
+						)}
+					</Map>
+				</div>
+				{selectedCluster && (
+					<aside className="flex min-h-0 shrink-0 basis-2/5 animate-in flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-md duration-200 ease-out fade-in-0 sm:w-96 sm:basis-auto lg:w-[28rem]">
+						<div className="flex items-center justify-between gap-2 border-b p-3">
+							<h2 className="font-heading text-base font-medium">
+								{selectedCluster.histories.length} posts in this cluster
+							</h2>
+							<Button variant="ghost" size="icon-sm" onClick={() => setSelectedCluster(null)}>
+								<XIcon />
+								<span className="sr-only">Close</span>
+							</Button>
+						</div>
+						{/* The grid scrolls inside this wrapper, with its pagination
+							bars at the start and end of the scroll area. */}
+						<div className="flex min-h-0 flex-1 flex-col p-3">
+							<PaginatedHistoryGrid
+								// Remounted per selected cluster so the grid always starts on its first page.
+								key={selectedCluster.id}
+								histories={selectedCluster.histories}
+								exclusive={exclusive}
+								linkTarget={linkTarget}
+								username={username ?? undefined}
+								onRenamed={handleClusterRenamed}
+							/>
+						</div>
+					</aside>
+				)}
 			</div>
 		</CardContent>
 	);

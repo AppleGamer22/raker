@@ -155,7 +155,7 @@ const postTypeOptions = [
 	{ id: "post-type-vsco", value: PostType.VSCO, label: "Post", Icon: VSCOIcon },
 ] as const;
 
-function HistoryPagination({
+export function HistoryPagination({
 	current,
 	total,
 	onChange,
