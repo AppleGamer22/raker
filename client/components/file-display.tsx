@@ -26,7 +26,7 @@ import {
 	type SyntheticEvent,
 	type PointerEvent as ReactPointerEvent,
 } from "react";
-import { ResizableBox, type ResizeCallbackData } from "react-resizable";
+import { Resizable, type ResizeCallbackData } from "react-resizable";
 
 import { cropFile, duplicateFile, rotateFile } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { PostType, type ScrapeResponse } from "@/buf/raker/v1/raker_pb";
@@ -882,19 +882,10 @@ export function CropPreview({
 				<div className={cn("relative inline-block", className)}>
 					<img ref={imageRef} src={url} onLoad={handleImageLoad} className={className} />
 					{cropDisplayBox && (
-						<ResizableBox
+						<Resizable
 							width={cropDisplayBox.width}
 							height={cropDisplayBox.height}
 							className="crop-box absolute z-10 rounded-md border-2 border-primary/80"
-							style={{
-								left: cropDisplayBox.x,
-								top: cropDisplayBox.y,
-								position: "absolute",
-								borderTopColor: edgeContact.top ? "hsl(var(--secondary))" : undefined,
-								borderBottomColor: edgeContact.bottom ? "hsl(var(--secondary))" : undefined,
-								borderLeftColor: edgeContact.left ? "hsl(var(--secondary))" : undefined,
-								borderRightColor: edgeContact.right ? "hsl(var(--secondary))" : undefined,
-							}}
 							handleSize={[CROP_HANDLE_SIZE, CROP_HANDLE_SIZE]}
 							minConstraints={[MIN_CROP_SIZE, MIN_CROP_SIZE]}
 							maxConstraints={maxConstraints}
@@ -915,10 +906,24 @@ export function CropPreview({
 							transformScale={1}
 						>
 							<div
-								className="h-full w-full cursor-move rounded-md bg-black/10"
-								onPointerDown={handleDragStart}
-							/>
-						</ResizableBox>
+								style={{
+									left: cropDisplayBox.x,
+									top: cropDisplayBox.y,
+									position: "absolute",
+									width: cropDisplayBox.width,
+									height: cropDisplayBox.height,
+									borderTopColor: edgeContact.top ? "hsl(var(--secondary))" : undefined,
+									borderBottomColor: edgeContact.bottom ? "hsl(var(--secondary))" : undefined,
+									borderLeftColor: edgeContact.left ? "hsl(var(--secondary))" : undefined,
+									borderRightColor: edgeContact.right ? "hsl(var(--secondary))" : undefined,
+								}}
+							>
+								<div
+									className="h-full w-full cursor-move rounded-md bg-black/10"
+									onPointerDown={handleDragStart}
+								/>
+							</div>
+						</Resizable>
 					)}
 				</div>
 			</div>
