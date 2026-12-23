@@ -42,6 +42,11 @@ if (typeof window !== "undefined") {
 	if (!Element.prototype.scrollIntoView) {
 		Element.prototype.scrollIntoView = vi.fn<() => void>();
 	}
+
+	// jsdom does not implement programmatic scrolling.
+	if (!Element.prototype.scrollTo) {
+		Element.prototype.scrollTo = vi.fn<() => void>();
+	}
 }
 
 afterEach(() => {

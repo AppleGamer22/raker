@@ -8,9 +8,10 @@ import { HistoryCard, HistoryPagination } from "@/routes/history";
  * A grid of history cards with client-side pagination, used to show a map
  * cluster's posts without overwhelming the sidebar. Defaults to a single
  * column; `columns: 2` or `columns: 3` keep 1 column on mobile and switch to
- * that many columns on desktop. Fills its flex parent and scrolls internally:
- * the pagination controls (rendered only when the histories exceed a single
- * page) sit at the start and end of the scroll area, above and below the grid.
+ * that many columns on desktop. Fills its flex parent and scrolls internally
+ * (with the app-wide themed native scrollbar from styles.css): the pagination controls
+ * (rendered only when the histories exceed a single page) sit at the start and
+ * end of the scroll area, above and below the grid.
  */
 export function PaginatedHistoryGrid({
 	histories,

@@ -361,7 +361,7 @@ function MapSearch() {
 					</Map>
 				</div>
 				{selectedCluster && (
-					<aside className="flex min-h-0 shrink-0 basis-2/5 animate-in flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-md duration-200 ease-out fade-in-0 sm:w-96 sm:basis-auto lg:w-[28rem]">
+					<aside className="flex min-h-0 shrink-0 basis-2/5 animate-in flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-md duration-200 ease-out fade-in-0 sm:w-96 sm:basis-auto lg:w-md">
 						<div className="flex items-center justify-between gap-2 border-b p-3">
 							<h2 className="font-heading text-base font-medium">
 								{selectedCluster.histories.length} posts in this cluster
