@@ -27,6 +27,18 @@ if (typeof window !== "undefined") {
 		};
 	}
 
+	// Embla Carousel watches slides with an IntersectionObserver.
+	if (!globalThis.IntersectionObserver) {
+		globalThis.IntersectionObserver = class IntersectionObserver {
+			observe() {}
+			unobserve() {}
+			disconnect() {}
+			takeRecords() {
+				return [];
+			}
+		} as unknown as typeof IntersectionObserver;
+	}
+
 	if (!Element.prototype.scrollIntoView) {
 		Element.prototype.scrollIntoView = vi.fn<() => void>();
 	}

@@ -200,6 +200,11 @@ export function FilesCarousel({
 								file={file}
 								cacheBuster={cacheBustersByFile?.[file]}
 								onMediaLoad={() => {
+									// This slide's media just (re)loaded — the first load, or a
+									// fresh version after a crop/rotate bumped its cache buster.
+									// Forget the height observed before the reload so the
+									// container can follow the new (possibly smaller) size.
+									prevHeightsRef.current.delete(i);
 									api?.reInit();
 									if (api) {
 										requestAnimationFrame(() => syncSelectedSlideHeight(api));
