@@ -125,7 +125,6 @@
 		/* Native scrollbars are browser widgets that ignore the .dark class and
 		   CSS variables, defaulting to a white/gray palette. Theme them app-wide
 		   so every scroll container follows the theme like painted content. */
-		scrollbar-width: thin;
 		scrollbar-color: var(--ring) transparent;
 		@apply border-border outline-ring/50;
 	}
