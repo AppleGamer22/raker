@@ -6,7 +6,6 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerURL from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useMemo, useState, useCallback, useRef, useId, createElement, type ComponentProps } from "react";
 import Map, {
-	Popup,
 	Source,
 	Layer,
 	type LayerProps,
@@ -31,7 +30,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useUser } from "@/hooks/user-provider";
 import { inPWA, primaryColor } from "@/lib/utils";
 
-import { applyPostOwnerRenameToHistories, HistoryCard, historySearchDefaults, HistorySearchForm } from "./history";
+import { applyPostOwnerRenameToHistories, historySearchDefaults, HistorySearchForm } from "./history";
 
 export const Route = createFileRoute("/map")({
 	component: MapSearch,
@@ -99,8 +98,35 @@ function MapSearch() {
 	const [cursor, setCursor] = useState<string>("");
 	const mapRef = useRef<MapRef>(null);
 
-	const handleClusterRenamed = useCallback((rename: PostOwnerRename) => {
+	const closeDetails = useCallback(() => {
+		setSelectedPoint(null);
+		setSelectedCluster(null);
+	}, []);
+
+	// The details panel (an inline sidebar on desktop, a bottom Sheet on
+	// mobile) shows either the selected cluster's posts or the selected
+	// point's single post, through the same grid.
+	const details = useMemo(() => {
+		if (selectedCluster) {
+			return {
+				key: `cluster-${selectedCluster.id}`,
+				title: `${selectedCluster.histories.length} posts in this cluster`,
+				histories: selectedCluster.histories,
+			};
+		}
+		if (selectedPoint) {
+			return {
+				key: `point-${selectedPoint.postType}-${selectedPoint.post}`,
+				title: "Post details",
+				histories: [selectedPoint],
+			};
+		}
+		return null;
+	}, [selectedCluster, selectedPoint]);
+
+	const handleRenamed = useCallback((rename: PostOwnerRename) => {
 		setHistories((previousHistories) => applyPostOwnerRenameToHistories(previousHistories, rename));
+		setSelectedPoint((previousPoint) => applyPostOwnerRename(previousPoint, rename));
 		setSelectedCluster((previousCluster) =>
 			previousCluster
 				? {
@@ -229,7 +255,7 @@ function MapSearch() {
 		(event: MapLayerMouseEvent) => {
 			const feature = event.features?.[0];
 			if (!feature) {
-				setSelectedPoint(null);
+				closeDetails();
 				return;
 			}
 
@@ -274,10 +300,11 @@ function MapSearch() {
 
 			const historyIndex = feature.properties?.i as number | undefined;
 			if (historyIndex !== undefined && histories[historyIndex]) {
+				setSelectedCluster(null);
 				setSelectedPoint(histories[historyIndex]);
 			}
 		},
-		[histories],
+		[closeDetails, histories],
 	);
 
 	const onMouseEnter = useCallback(() => setCursor("pointer"), []);
@@ -387,49 +414,13 @@ function MapSearch() {
 						)}
 
 						<NavigationControl position="bottom-right" />
-
-						{selectedPoint && (
-							<Popup
-								longitude={selectedPoint.coordinates?.longitude ?? 0}
-								latitude={selectedPoint.coordinates?.latitude ?? 0}
-								onClose={() => setSelectedPoint(null)}
-								closeOnClick={true}
-								closeButton={false}
-								focusAfterOpen={false}
-								offset={10}
-								maxWidth="none"
-								className="[&_.maplibregl-popup-content]:bg-transparent [&_.maplibregl-popup-content]:p-0 [&_.maplibregl-popup-content]:shadow-none [&_.maplibregl-popup-tip]:hidden"
-							>
-								<div className="relative max-w-62 animate-in rounded-md border bg-popover p-3 text-popover-foreground shadow-md duration-200 ease-out fade-in-0 zoom-in-95">
-									<HistoryCard
-										// Keyed without the owner so renaming does not remount the
-										// card (and its in-flight rename popover/progress).
-										key={`${selectedPoint.postType}-${selectedPoint.post}`}
-										history={selectedPoint}
-										exclusive={exclusive}
-										linkTarget={linkTarget}
-										username={username ?? undefined}
-										onRenamed={(rename) => {
-											setHistories((previousHistories) =>
-												applyPostOwnerRenameToHistories(previousHistories, rename),
-											);
-											setSelectedPoint((previousPoint) =>
-												applyPostOwnerRename(previousPoint, rename),
-											);
-										}}
-									/>
-								</div>
-							</Popup>
-						)}
 					</Map>
 				</div>
-				{selectedCluster && !isMobile && (
+				{details && !isMobile && (
 					<aside className="flex min-h-0 shrink-0 basis-2/5 animate-in flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-md duration-200 ease-out fade-in-0 sm:w-96 sm:basis-auto lg:w-md">
 						<div className="flex items-center justify-between gap-2 border-b p-3">
-							<h2 className="font-heading text-base font-medium">
-								{selectedCluster.histories.length} posts in this cluster
-							</h2>
-							<Button variant="ghost" size="icon-sm" onClick={() => setSelectedCluster(null)}>
+							<h2 className="font-heading text-base font-medium">{details.title}</h2>
+							<Button variant="ghost" size="icon-sm" onClick={closeDetails}>
 								<XIcon />
 								<span className="sr-only">Close</span>
 							</Button>
@@ -438,23 +429,23 @@ function MapSearch() {
 							bars at the start and end of the scroll area. */}
 						<div className="flex min-h-0 flex-1 flex-col p-3">
 							<PaginatedHistoryGrid
-								// Remounted per selected cluster so the grid always starts on its first page.
-								key={selectedCluster.id}
-								histories={selectedCluster.histories}
+								// Remounted per selection so the grid always starts on its first page.
+								key={details.key}
+								histories={details.histories}
 								exclusive={exclusive}
 								linkTarget={linkTarget}
 								username={username ?? undefined}
-								onRenamed={handleClusterRenamed}
+								onRenamed={handleRenamed}
 							/>
 						</div>
 					</aside>
 				)}
 				{isMobile && (
 					<Sheet
-						open={selectedCluster !== null}
+						open={details !== null}
 						onOpenChange={(open) => {
 							if (!open) {
-								setSelectedCluster(null);
+								closeDetails();
 							}
 						}}
 					>
@@ -463,25 +454,23 @@ function MapSearch() {
 							gives the grid room to scroll internally, like the desktop
 							sidebar. */}
 						<SheetContent side="bottom" className="gap-0 p-3 data-[side=bottom]:h-[85dvh]">
-							{selectedCluster && (
+							{details && (
 								<>
 									{/* pr-8 keeps the title clear of the sheet's built-in close button. */}
 									<SheetHeader className="border-b p-0 pr-8 pb-3">
-										<SheetTitle>
-											{selectedCluster.histories.length} posts in this cluster
-										</SheetTitle>
+										<SheetTitle>{details.title}</SheetTitle>
 									</SheetHeader>
 									{/* The grid stretches below the header and scrolls
 										internally, with its pagination bars at the start and
 										end of the scroll area. */}
 									<PaginatedHistoryGrid
-										// Remounted per selected cluster so the grid always starts on its first page.
-										key={selectedCluster.id}
-										histories={selectedCluster.histories}
+										// Remounted per selection so the grid always starts on its first page.
+										key={details.key}
+										histories={details.histories}
 										exclusive={exclusive}
 										linkTarget={linkTarget}
 										username={username ?? undefined}
-										onRenamed={handleClusterRenamed}
+										onRenamed={handleRenamed}
 									/>
 								</>
 							)}

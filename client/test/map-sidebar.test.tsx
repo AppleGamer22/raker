@@ -74,8 +74,7 @@ vi.mock("react-map-gl/maplibre", () => {
 		return <div>{props.children as ReactNode}</div>;
 	};
 	const Layer = () => null;
-	const Popup = (props: { children?: ReactNode }) => <div data-testid="map-popup">{props.children}</div>;
-	return { default: Map, Map, Source, Layer, Popup, NavigationControl: () => null };
+	return { default: Map, Map, Source, Layer, NavigationControl: () => null };
 });
 
 vi.mock("@/routes/history", async (importOriginal) => {
@@ -196,6 +195,12 @@ function clickFeature(properties: Record<string, unknown>, coordinates: [number,
 	});
 }
 
+/** A click that hit no interactive feature (e.g. the map background). */
+function clickMapBackground() {
+	const onClick = mocks.mapProps.current?.onClick as ((event: unknown) => void) | undefined;
+	onClick?.({ features: [] });
+}
+
 /** Layer ids currently declared inside the mocked geojson source. */
 function currentLayerIds(): string[] {
 	const children = (mocks.lastSourceProps.current?.children ?? []) as unknown;
@@ -246,7 +251,7 @@ describe("map clustering sidebar", () => {
 		expect(mocks.easeTo).toHaveBeenCalledWith({ center: [1, 2], zoom: 8, duration: 500 });
 	});
 
-	it("replaces the point popup when a cluster is clicked", async () => {
+	it("replaces the point details when a cluster is clicked", async () => {
 		const histories = [makeHistory(0), makeHistory(1)];
 		const source = await makeSource();
 		vi.mocked(source.getClusterLeaves).mockResolvedValue(histories.map((_, index) => makeLeaf(index, 1, 2)));
@@ -254,20 +259,55 @@ describe("map clustering sidebar", () => {
 
 		renderMapSearch(histories);
 		clickFeature({ i: 1 });
-		expect(await screen.findByText("alice:post-1")).toBeTruthy();
+		expect(await screen.findByText("Post details")).toBeTruthy();
 
 		clickFeature({ cluster: true, cluster_id: 1, point_count: 2 });
-		await waitFor(() => expect(screen.queryByTestId("map-popup")).toBeNull());
+		await waitFor(() => expect(screen.queryByText("Post details")).toBeNull());
 		expect(await screen.findByText("2 posts in this cluster")).toBeTruthy();
 	});
 
-	it("shows the point popup for single markers", async () => {
+	it("shows a single point's details in the sidebar", async () => {
 		renderMapSearch([makeHistory(3)]);
 
 		clickFeature({ i: 0 });
 
-		expect(await screen.findByTestId("map-popup")).toBeTruthy();
+		expect(await screen.findByText("Post details")).toBeTruthy();
 		expect(screen.getByText("alice:post-3")).toBeTruthy();
+	});
+
+	it("replaces the cluster details when a point is clicked", async () => {
+		const source = await makeSource();
+		vi.mocked(source.getClusterLeaves).mockResolvedValue([makeLeaf(0, 1, 1)]);
+		vi.mocked(source.getClusterExpansionZoom).mockResolvedValue(6);
+
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+		clickFeature({ cluster: true, cluster_id: 1, point_count: 1 });
+		expect(await screen.findByText("1 posts in this cluster")).toBeTruthy();
+
+		clickFeature({ i: 1 });
+
+		await waitFor(() => expect(screen.queryByText(/posts in this cluster/)).toBeNull());
+		expect(await screen.findByText("Post details")).toBeTruthy();
+		expect(screen.getByText("alice:post-1")).toBeTruthy();
+	});
+
+	it("closes the details when the map background is clicked", async () => {
+		const source = await makeSource();
+		vi.mocked(source.getClusterLeaves).mockResolvedValue([makeLeaf(0, 1, 1)]);
+		vi.mocked(source.getClusterExpansionZoom).mockResolvedValue(6);
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+
+		// Point details close on a background click...
+		clickFeature({ i: 0 });
+		expect(await screen.findByText("Post details")).toBeTruthy();
+		clickMapBackground();
+		await waitFor(() => expect(screen.queryByText("Post details")).toBeNull());
+
+		// ...and so do the cluster details.
+		clickFeature({ cluster: true, cluster_id: 1, point_count: 1 });
+		expect(await screen.findByText("1 posts in this cluster")).toBeTruthy();
+		clickMapBackground();
+		await waitFor(() => expect(screen.queryByText(/posts in this cluster/)).toBeNull());
 	});
 
 	it("spotlights the selected cluster's points and dims everything else while it is open", async () => {
@@ -407,7 +447,7 @@ describe("map clustering sidebar", () => {
 		expect(screen.getByText("alice:post-0")).toBeTruthy();
 	});
 
-	it("propagates renames from the point popup", async () => {
+	it("propagates renames from the point details", async () => {
 		renderMapSearch([makeHistory(0)]);
 
 		clickFeature({ i: 0 });
