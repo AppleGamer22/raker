@@ -706,14 +706,26 @@ export function Result({
 			const fileIndex = files.indexOf(file);
 
 			if (anchorIndex === -1 || fileIndex === -1) {
-				return { selectedFiles: [file], anchorFile: file };
+				// Stale anchor (e.g. its file vanished from the result): start a
+				// new group at the clicked file without discarding the rest of
+				// the selection.
+				const hasFile = current.selectedFiles.includes(file);
+				return {
+					selectedFiles: hasFile ? current.selectedFiles : [...current.selectedFiles, file],
+					anchorFile: file,
+				};
 			}
 
 			const start = Math.min(anchorIndex, fileIndex);
 			const end = Math.max(anchorIndex, fileIndex);
+			const range = files.slice(start, end + 1);
 
+			// Additive range selection: union the shift-clicked group into the
+			// selection instead of replacing it, so groups selected by earlier
+			// shift+clicks survive. The Set also guards against duplicates when
+			// ranges overlap.
 			return {
-				selectedFiles: files.slice(start, end + 1),
+				selectedFiles: [...new Set([...current.selectedFiles, ...range])],
 				anchorFile: current.anchorFile,
 			};
 		});
