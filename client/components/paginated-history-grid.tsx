@@ -1,12 +1,21 @@
-import { useRef, useState } from "react";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { useMemo, useRef, useState } from "react";
 
 import type { ScrapeResponse } from "@/buf/raker/v1/raker_pb";
 import type { PostOwnerRename } from "@/components/result";
 import { HistoryCard, HistoryPagination } from "@/routes/history";
 
+/** Post time in milliseconds; a missing post date sorts as the oldest. */
+function postTime(history: ScrapeResponse): number {
+	return history.postDate ? timestampDate(history.postDate).getTime() : Number.NEGATIVE_INFINITY;
+}
+
 /**
  * A grid of history cards with client-side pagination, used to show a map
- * cluster's posts without overwhelming the sidebar. Defaults to a single
+ * cluster's posts without overwhelming the sidebar. Sorts the histories newest
+ * first (post date descending, like the map search results): cluster leaves
+ * come back in supercluster's internal order, which does not necessarily
+ * follow the original post order. Defaults to a single
  * column; `columns: 2` or `columns: 3` keep 1 column on mobile and switch to
  * that many columns on desktop. Fills its flex parent and scrolls internally
  * (with the app-wide themed native scrollbar from styles.css): the pagination controls
@@ -32,7 +41,10 @@ export function PaginatedHistoryGrid({
 }) {
 	const [page, setPage] = useState<bigint>(1n);
 	const gridRef = useRef<HTMLDivElement>(null);
-	const pageCount = BigInt(Math.ceil(histories.length / pageSize));
+	// Newest first; the sort is stable, so equal post dates keep the cluster
+	// leaves' order and undated posts sink to the end.
+	const sortedHistories = useMemo(() => [...histories].sort((a, b) => postTime(b) - postTime(a)), [histories]);
+	const pageCount = BigInt(Math.ceil(sortedHistories.length / pageSize));
 	const currentPage = page > pageCount && pageCount > 0n ? pageCount : page;
 	const firstIndex = Number((currentPage - 1n) * BigInt(pageSize));
 	// Literal classes per column count so Tailwind can detect them.
@@ -54,7 +66,7 @@ export function PaginatedHistoryGrid({
 		<div ref={gridRef} className="min-h-0 flex-1 overflow-y-auto">
 			<HistoryPagination current={currentPage} total={pageCount} onChange={handlePageChange} />
 			<div className={gridClassName}>
-				{histories.slice(firstIndex, firstIndex + pageSize).map((history) => (
+				{sortedHistories.slice(firstIndex, firstIndex + pageSize).map((history) => (
 					<HistoryCard
 						// Keyed without the owner so renaming does not remount the
 						// card (and its in-flight rename popover/progress).

@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
 	easeTo: vi.fn<(options: unknown) => void>(),
 	getSource: vi.fn<() => unknown>(),
 	histories: [] as ScrapeResponse[],
+	// The props of every source the mocked Map/Source components rendered with, by id.
+	sourcesById: { current: {} as Record<string, Record<string, unknown>> },
 	// The latest props the mocked Map/Source components rendered with.
 	mapProps: { current: null as Record<string, unknown> | null },
 	lastSourceProps: { current: null as Record<string, unknown> | null },
@@ -59,7 +61,16 @@ vi.mock("react-map-gl/maplibre", () => {
 		return <div data-testid="map">{props.children as ReactNode}</div>;
 	});
 	const Source = (props: Record<string, unknown>) => {
+		mocks.sourcesById.current[props.id as string] = props;
 		mocks.lastSourceProps.current = props;
+		// Mirror the real source lifecycle so unmounted sources disappear from
+		// the by-id registry.
+		useEffect(
+			() => () => {
+				delete mocks.sourcesById.current[props.id as string];
+			},
+			[props.id],
+		);
 		return <div>{props.children as ReactNode}</div>;
 	};
 	const Layer = () => null;
@@ -193,6 +204,15 @@ function currentLayerIds(): string[] {
 		.map((child) => (child as { props: { id: string } }).props.id);
 }
 
+/** Props of the layer with the given id inside the given mocked source. */
+function layerProps(sourceId: string, layerId: string): Record<string, unknown> | undefined {
+	const children = (mocks.sourcesById.current[sourceId]?.children ?? []) as unknown;
+	return (Array.isArray(children) ? children : [children])
+		.filter((child) => Boolean(child))
+		.map((child) => (child as { props: { id: string } & Record<string, unknown> }).props)
+		.find((props) => props.id === layerId);
+}
+
 function renderMapSearch(histories: ScrapeResponse[]) {
 	mocks.histories = histories;
 	const MapSearch = (Route as unknown as { component: ComponentType }).component;
@@ -204,6 +224,7 @@ describe("map clustering sidebar", () => {
 		vi.clearAllMocks();
 		mocks.mapProps.current = null;
 		mocks.lastSourceProps.current = null;
+		mocks.sourcesById.current = {};
 		mocks.getSource.mockReturnValue(null);
 	});
 
@@ -217,9 +238,9 @@ describe("map clustering sidebar", () => {
 		clickFeature({ cluster: true, cluster_id: 7, point_count: 45 });
 
 		expect(await screen.findByText("45 posts in this cluster")).toBeTruthy();
-		// First page of the cluster's posts.
+		// First page of the cluster's posts, newest first.
 		expect(screen.getAllByTestId("history-card")).toHaveLength(30);
-		expect(screen.getByText("alice:post-0")).toBeTruthy();
+		expect(screen.getByText("alice:post-44")).toBeTruthy();
 
 		expect(vi.mocked(source.getClusterLeaves).mock.calls[0]).toEqual([7, Infinity, 0]);
 		expect(mocks.easeTo).toHaveBeenCalledWith({ center: [1, 2], zoom: 8, duration: 500 });
@@ -247,6 +268,43 @@ describe("map clustering sidebar", () => {
 
 		expect(await screen.findByTestId("map-popup")).toBeTruthy();
 		expect(screen.getByText("alice:post-3")).toBeTruthy();
+	});
+
+	it("spotlights the selected cluster's points and dims everything else while it is open", async () => {
+		const source = await makeSource();
+		vi.mocked(source.getClusterLeaves).mockResolvedValue([makeLeaf(0, 7, 2), makeLeaf(1, 7, 2)]);
+
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+		// Nothing is spotlit before a cluster is selected: the markers render
+		// at full opacity and no spotlight source exists.
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 1 });
+		expect(mocks.sourcesById.current["spotlight-source"]).toBeUndefined();
+
+		clickFeature({ cluster: true, cluster_id: 7, point_count: 2 });
+		await screen.findByText("2 posts in this cluster");
+
+		// The selection re-renders on a dedicated layer holding exactly the
+		// cluster's leaf coordinates...
+		const spotlight = mocks.sourcesById.current["spotlight-source"] as {
+			data: { features: Array<{ geometry: { coordinates: [number, number] } }> };
+		};
+		expect(spotlight.data.features.map((feature) => feature.geometry.coordinates)).toEqual([
+			[20, 40],
+			[20.01, 40.01],
+		]);
+		// ...while the regular markers, the cluster bubbles and their labels
+		// all dim.
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({
+			"circle-opacity": 0.25,
+			"circle-stroke-opacity": 0.25,
+		});
+		expect(layerProps("markers-source", "clusters")?.paint).toMatchObject({ "circle-opacity": 0.25 });
+		expect(layerProps("markers-source", "cluster-count")?.paint).toMatchObject({ "text-opacity": 0.25 });
+
+		// Closing the sidebar reverts everything.
+		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		await waitFor(() => expect(mocks.sourcesById.current["spotlight-source"]).toBeUndefined());
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 1 });
 	});
 
 	it("ignores cluster clicks when the source is not a GeoJSON source", () => {
@@ -343,9 +401,10 @@ describe("map clustering sidebar", () => {
 
 		fireEvent.click(screen.getAllByText("rename")[0]!);
 
-		await waitFor(() => expect(screen.getByText("renamed-owner:post-0")).toBeTruthy());
+		// The newest post (post-1) is listed first, so it is the one renamed.
+		await waitFor(() => expect(screen.getByText("renamed-owner:post-1")).toBeTruthy());
 		// Only the renamed post changed owner.
-		expect(screen.getByText("alice:post-1")).toBeTruthy();
+		expect(screen.getByText("alice:post-0")).toBeTruthy();
 	});
 
 	it("propagates renames from the point popup", async () => {

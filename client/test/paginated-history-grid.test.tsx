@@ -83,8 +83,9 @@ describe("PaginatedHistoryGrid", () => {
 
 		const cards = screen.getAllByTestId("history-card");
 		expect(cards).toHaveLength(30);
-		expect(screen.getByText("alice:post-0")).toBeTruthy();
-		expect(screen.queryByText("alice:post-30")).toBeNull();
+		// Newest first: the first page holds the most recent 30 posts.
+		expect(screen.getByText("alice:post-44")).toBeTruthy();
+		expect(screen.queryByText("alice:post-14")).toBeNull();
 
 		// One bar above the grid and one below it.
 		const bars = screen.getAllByLabelText("Current page");
@@ -98,16 +99,17 @@ describe("PaginatedHistoryGrid", () => {
 
 		fireEvent.click(screen.getAllByLabelText("Go to next page")[0]!);
 
-		await waitFor(() => expect(screen.getByText("alice:post-30")).toBeTruthy());
-		expect(screen.queryByText("alice:post-0")).toBeNull();
+		// The second page holds the oldest 15 posts.
+		await waitFor(() => expect(screen.getByText("alice:post-14")).toBeTruthy());
+		expect(screen.queryByText("alice:post-44")).toBeNull();
 		expect(screen.getAllByTestId("history-card")).toHaveLength(15);
 		// The last page hides the next control.
 		expect(screen.queryByLabelText("Go to next page")).toBeNull();
 
 		fireEvent.click(screen.getAllByLabelText("Go to previous page")[0]!);
 
-		await waitFor(() => expect(screen.getByText("alice:post-0")).toBeTruthy());
-		expect(screen.queryByText("alice:post-30")).toBeNull();
+		await waitFor(() => expect(screen.getByText("alice:post-44")).toBeTruthy());
+		expect(screen.queryByText("alice:post-14")).toBeNull();
 	});
 
 	it("jumps to the first page via the numbered link", async () => {
@@ -115,14 +117,14 @@ describe("PaginatedHistoryGrid", () => {
 
 		// The "1" link only appears from the third page onward.
 		fireEvent.click(screen.getAllByLabelText("Go to next page")[0]!);
-		await waitFor(() => expect(screen.getByText("alice:post-30")).toBeTruthy());
+		await waitFor(() => expect(screen.getByText("alice:post-15")).toBeTruthy());
 		fireEvent.click(screen.getAllByLabelText("Go to next page")[0]!);
-		await waitFor(() => expect(screen.getByText("alice:post-60")).toBeTruthy());
+		await waitFor(() => expect(screen.getByText("alice:post-14")).toBeTruthy());
 
 		// The numbered links are anchors without href, so query by text.
 		fireEvent.click(screen.getAllByText("1")[0]!);
 
-		await waitFor(() => expect(screen.getByText("alice:post-0")).toBeTruthy());
+		await waitFor(() => expect(screen.getByText("alice:post-74")).toBeTruthy());
 	});
 
 	it("respects a custom page size", () => {
@@ -163,9 +165,38 @@ describe("PaginatedHistoryGrid", () => {
 				type: PostType.VSCO,
 				oldOwner: "alice",
 				newOwner: "renamed-owner",
-				post: "post-0",
+				post: "post-2",
 				updateAll: false,
 			} satisfies PostOwnerRename),
 		);
+	});
+
+	it("orders the cluster's posts newest first regardless of input order", () => {
+		// Cluster leaves can arrive in supercluster's internal order rather
+		// than the search results' post date order.
+		renderGrid({
+			histories: [makeHistory(0), makeHistory(2), makeHistory(1)],
+			exclusive: false,
+			linkTarget: "_blank",
+		});
+
+		const cards = screen.getAllByTestId("history-card");
+		expect(cards.map((card) => card.querySelector("span")!.textContent)).toEqual([
+			"alice:post-2",
+			"alice:post-1",
+			"alice:post-0",
+		]);
+	});
+
+	it("sorts posts without a post date last", () => {
+		const undated = { ...makeHistory(3), postDate: undefined };
+		renderGrid({ histories: [undated, makeHistory(1), makeHistory(2)], exclusive: false, linkTarget: "_blank" });
+
+		const cards = screen.getAllByTestId("history-card");
+		expect(cards.map((card) => card.querySelector("span")!.textContent)).toEqual([
+			"alice:post-2",
+			"alice:post-1",
+			"alice:post-3",
+		]);
 	});
 });

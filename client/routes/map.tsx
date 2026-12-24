@@ -24,8 +24,10 @@ import { applyPostOwnerRename, type PostOwnerRename } from "@/components/result"
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/hooks/theme-provider";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useUser } from "@/hooks/user-provider";
 import { inPWA, primaryColor } from "@/lib/utils";
 
@@ -79,6 +81,10 @@ function MapSearch() {
 	const navigate = useNavigate({ from: Route.fullPath });
 	const { username } = useUser();
 	const { computedTheme } = useTheme();
+	// On mobile screens the cluster sidebar opens as a bottom Sheet overlaying
+	// the map instead of the inline aside, which below the search form would
+	// leave too little room for the map itself.
+	const isMobile = useIsMobile();
 	const linkTarget = inPWA() ? undefined : "_blank";
 
 	const [histories, setHistories] = useState<ScrapeResponse[]>([]);
@@ -119,6 +125,11 @@ function MapSearch() {
 		};
 	}, [histories]);
 
+	// While a cluster is selected on a non-mobile screen, the spotlight effect
+	// recedes everything else on the map and re-draws the selection's points
+	// on a dedicated full-opacity layer (see spotlightLayerStyle).
+	const hasSpotlight = !isMobile && selectedCluster !== null;
+
 	const layerStyle = useMemo<LayerProps>(() => {
 		return {
 			id: "markers-layer",
@@ -129,9 +140,14 @@ function MapSearch() {
 				"circle-color": primaryColor,
 				"circle-stroke-width": 2,
 				"circle-stroke-color": computedTheme === "dark" ? "white" : "black",
+				// While the spotlight is active, every point dims here; the ones
+				// inside the selected cluster are covered by their full-opacity
+				// twins on the spotlight layer, which sits above this one.
+				"circle-opacity": hasSpotlight ? 0.25 : 1,
+				"circle-stroke-opacity": hasSpotlight ? 0.25 : 1,
 			},
 		};
-	}, [computedTheme]);
+	}, [computedTheme, hasSpotlight]);
 
 	const clusterLayerStyle = useMemo<LayerProps>(() => {
 		return {
@@ -140,13 +156,14 @@ function MapSearch() {
 			filter: ["has", "point_count"],
 			paint: {
 				"circle-color": primaryColor,
-				"circle-opacity": 0.9,
+				"circle-opacity": hasSpotlight ? 0.25 : 0.9,
 				"circle-radius": ["step", ["get", "point_count"], 14, 10, 18, 30, 24],
 				"circle-stroke-width": 2,
 				"circle-stroke-color": computedTheme === "dark" ? "white" : "black",
+				"circle-stroke-opacity": hasSpotlight ? 0.25 : 1,
 			},
 		};
-	}, [computedTheme]);
+	}, [computedTheme, hasSpotlight]);
 
 	// The primary color is dark in both themes, so the cluster count is always
 	// white regardless of the computed theme.
@@ -162,9 +179,46 @@ function MapSearch() {
 			},
 			paint: {
 				"text-color": "#ffffff",
+				// Cluster bubbles and their labels recede with the dimmed points
+				// while the spotlight is active. A sub-cluster of the selection
+				// also dims, but its points light up as soon as it splits.
+				"text-opacity": hasSpotlight ? 0.25 : 1,
 			},
 		};
-	}, []);
+	}, [hasSpotlight]);
+
+	// The selected cluster's points as their own features, drawn by the
+	// spotlight layer above the markers layer. Pure data instead of feature
+	// state: a fresh source is guaranteed to render, and it keeps working no
+	// matter how the clustering pipeline re-indexes the original features.
+	const spotlightData = useMemo(() => {
+		return {
+			type: "FeatureCollection" as const,
+			features: (selectedCluster?.histories ?? []).map((history) => ({
+				type: "Feature" as const,
+				properties: {},
+				geometry: {
+					type: "Point" as const,
+					coordinates: [history.coordinates?.longitude ?? 0, history.coordinates?.latitude ?? 0],
+				},
+			})),
+		};
+	}, [selectedCluster]);
+
+	const spotlightLayerStyle = useMemo<LayerProps>(() => {
+		return {
+			id: "spotlight-layer",
+			type: "circle",
+			paint: {
+				// A larger twin of the regular marker: the selection reads as
+				// bold, bright dots against everything else faded to 25%.
+				"circle-radius": 9,
+				"circle-color": primaryColor,
+				"circle-stroke-width": 2,
+				"circle-stroke-color": computedTheme === "dark" ? "white" : "black",
+			},
+		};
+	}, [computedTheme]);
 
 	const mapStyle =
 		computedTheme === "dark"
@@ -323,6 +377,15 @@ function MapSearch() {
 							<CleanLayer {...layerStyle} />
 						</CleanSource>
 
+						{/* The spotlight twin of the selected cluster's points: drawn
+							above the markers layer at full opacity, while everything
+							else on the map dims to 25%. */}
+						{hasSpotlight && (
+							<CleanSource id="spotlight-source" type="geojson" data={spotlightData}>
+								<CleanLayer {...spotlightLayerStyle} />
+							</CleanSource>
+						)}
+
 						<NavigationControl position="bottom-right" />
 
 						{selectedPoint && (
@@ -360,7 +423,7 @@ function MapSearch() {
 						)}
 					</Map>
 				</div>
-				{selectedCluster && (
+				{selectedCluster && !isMobile && (
 					<aside className="flex min-h-0 shrink-0 basis-2/5 animate-in flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-md duration-200 ease-out fade-in-0 sm:w-96 sm:basis-auto lg:w-md">
 						<div className="flex items-center justify-between gap-2 border-b p-3">
 							<h2 className="font-heading text-base font-medium">
@@ -385,6 +448,45 @@ function MapSearch() {
 							/>
 						</div>
 					</aside>
+				)}
+				{isMobile && (
+					<Sheet
+						open={selectedCluster !== null}
+						onOpenChange={(open) => {
+							if (!open) {
+								setSelectedCluster(null);
+							}
+						}}
+					>
+						{/* The sheet is fixed to the viewport via a portal, so its JSX
+							position does not affect the map's layout. The explicit height
+							gives the grid room to scroll internally, like the desktop
+							sidebar. */}
+						<SheetContent side="bottom" className="gap-0 p-3 data-[side=bottom]:h-[85dvh]">
+							{selectedCluster && (
+								<>
+									{/* pr-8 keeps the title clear of the sheet's built-in close button. */}
+									<SheetHeader className="border-b p-0 pr-8 pb-3">
+										<SheetTitle>
+											{selectedCluster.histories.length} posts in this cluster
+										</SheetTitle>
+									</SheetHeader>
+									{/* The grid stretches below the header and scrolls
+										internally, with its pagination bars at the start and
+										end of the scroll area. */}
+									<PaginatedHistoryGrid
+										// Remounted per selected cluster so the grid always starts on its first page.
+										key={selectedCluster.id}
+										histories={selectedCluster.histories}
+										exclusive={exclusive}
+										linkTarget={linkTarget}
+										username={username ?? undefined}
+										onRenamed={handleClusterRenamed}
+									/>
+								</>
+							)}
+						</SheetContent>
+					</Sheet>
 				)}
 			</div>
 		</CardContent>
