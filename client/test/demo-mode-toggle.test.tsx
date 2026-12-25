@@ -15,6 +15,7 @@ import {
 	type HistoryRequest,
 	type ScrapeResponse,
 } from "@/buf/raker/v1/raker_pb";
+import { DemoModeToggle } from "@/components/demo-mode-toggle";
 import { Result } from "@/components/result";
 import { Toaster } from "@/components/ui/toast";
 import { DemoModeProvider, useDemoMode } from "@/hooks/demo-mode-provider";
@@ -59,6 +60,15 @@ function DemoToggle() {
 		<button type="button" onClick={() => setDemoMode(!isDemoMode)}>
 			{isDemoMode ? "demo-on" : "demo-off"}
 		</button>
+	);
+}
+
+function renderToggle(demoMode: boolean) {
+	localStorage.setItem("raker-ui-demo-mode", demoMode ? "true" : "false");
+	return render(
+		<DemoModeProvider>
+			<DemoModeToggle />
+		</DemoModeProvider>,
 	);
 }
 
@@ -112,6 +122,64 @@ function renderResult({
 		</TransportProvider>,
 	);
 }
+
+describe("DemoModeToggle confirmation pop-up", () => {
+	afterEach(() => {
+		localStorage.removeItem("raker-ui-demo-mode");
+	});
+
+	it("shows an interactive confirmation pop-up when demo mode is switched off, and turns demo mode off only after confirming", async () => {
+		renderToggle(true);
+		expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+
+		// Trying to switch demo mode off opens the pop-up instead.
+		fireEvent.click(screen.getByRole("switch"));
+		expect(await screen.findByRole("alertdialog")).toBeTruthy();
+		expect(screen.getByText("Are you sure?")).toBeTruthy();
+		expect(screen.getByText("Are you sure you want to switch off demo mode?")).toBeTruthy();
+
+		// Demo mode is still on while the pop-up is open. The modal pop-up hides
+		// background content from the accessibility tree, hence hidden: true.
+		expect(screen.getByRole("switch", { hidden: true }).getAttribute("aria-checked")).toBe("true");
+		expect(localStorage.getItem("raker-ui-demo-mode")).toBe("true");
+
+		// Confirming is interactive: it closes the pop-up and switches demo mode off.
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+		await waitFor(() => {
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+		});
+		expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+		expect(localStorage.getItem("raker-ui-demo-mode")).toBe("false");
+	});
+
+	it("keeps demo mode on when the confirmation pop-up is canceled", async () => {
+		renderToggle(true);
+
+		fireEvent.click(screen.getByRole("switch"));
+		expect(await screen.findByRole("alertdialog")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+		await waitFor(() => {
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+		});
+		expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+		expect(localStorage.getItem("raker-ui-demo-mode")).toBe("true");
+	});
+
+	it("switches demo mode on immediately without showing the confirmation pop-up", () => {
+		renderToggle(false);
+		expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+
+		fireEvent.click(screen.getByRole("switch"));
+
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(screen.queryByText("Are you sure?")).toBeNull();
+		expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+		expect(localStorage.getItem("raker-ui-demo-mode")).toBe("true");
+	});
+});
 
 describe("Result demo mode categories refetch", () => {
 	afterEach(() => {
