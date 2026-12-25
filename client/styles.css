@@ -166,6 +166,14 @@
 	.maplibregl-ctrl-attrib-button {
 		@apply bg-transparent! dark:invert;
 	}
+	/* Small screens only: cap the attribution width so its text wraps before
+	   reaching the bottom-right zoom controls. On larger screens it stays
+	   uncapped and shrink-wraps its text on a single line. */
+	@media (max-width: 639px) {
+		.maplibregl-ctrl-attrib {
+			max-width: calc(100dvw - 5rem);
+		}
+	}
 }
 
 @keyframes progress-indeterminate {

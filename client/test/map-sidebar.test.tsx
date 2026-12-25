@@ -77,7 +77,10 @@ vi.mock("react-map-gl/maplibre", () => {
 		return <div>{props.children as ReactNode}</div>;
 	};
 	const Layer = () => null;
-	return { default: Map, Map, Source, Layer, NavigationControl: () => null };
+	const AttributionControl = (props: Record<string, unknown>) => (
+		<div data-testid="attribution-control" data-position={String(props.position ?? "")} />
+	);
+	return { default: Map, Map, Source, Layer, NavigationControl: () => null, AttributionControl };
 });
 
 vi.mock("@/routes/history", async (importOriginal) => {
@@ -143,13 +146,19 @@ vi.mock("@/hooks/theme-provider", () => ({
 }));
 
 vi.mock("@/components/ui/switch", () => ({
-	Switch: (props: { checked?: boolean; onCheckedChange?: (checked: boolean) => void; id?: string }) => (
+	Switch: (props: {
+		checked?: boolean;
+		onCheckedChange?: (checked: boolean) => void;
+		id?: string;
+		"aria-label"?: string;
+	}) => (
 		<button
 			type="button"
 			role="switch"
 			id={props.id}
+			aria-label={props["aria-label"]}
 			aria-checked={props.checked ?? false}
-			data-testid="clusters-switch"
+			data-testid={props["aria-label"] === "Satellite" ? "satellite-switch" : "clusters-switch"}
 			onClick={() => props.onCheckedChange?.(!props.checked)}
 		/>
 	),
@@ -670,6 +679,102 @@ describe("map clustering sidebar", () => {
 		fireEvent.click(screen.getByText("run search"));
 		await waitFor(() => expect(screen.queryByText(/posts in this cluster/)).toBeNull());
 		expect(mocks.navigate).toHaveBeenCalled();
+	});
+
+	it("shows Esri satellite imagery with labels when the satellite toggle is switched on", async () => {
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+		const mapStyleBefore = mocks.mapProps.current?.mapStyle;
+
+		// Satellite is off by default: no raster sources, so the shared
+		// attribution control shows only the basemap attribution.
+		expect(mocks.sourcesById.current["satellite-source"]).toBeUndefined();
+		expect(mocks.sourcesById.current["satellite-labels-source"]).toBeUndefined();
+		expect(screen.getByTestId("attribution-control").dataset.position).toBe("bottom-left");
+
+		fireEvent.click(screen.getByTestId("satellite-switch"));
+
+		await waitFor(() => expect(mocks.sourcesById.current["satellite-source"]).toBeDefined());
+		expect(mocks.sourcesById.current["satellite-source"]).toMatchObject({
+			type: "raster",
+			tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+			tileSize: 256,
+			attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics and the GIS User Community",
+		});
+		// Inserted below the cluster bubbles, not appended on top of the
+		// markers the way a later-mounted layer otherwise would be.
+		expect(layerProps("satellite-source", "satellite-layer")).toMatchObject({
+			type: "raster",
+			beforeId: "clusters",
+		});
+		expect(mocks.sourcesById.current["satellite-labels-source"]).toMatchObject({
+			type: "raster",
+			tiles: [
+				"https://services.arcgisonline.com/arcgis/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+			],
+			tileSize: 256,
+			// The same string as the imagery source: the attribution control
+			// dedupes identical source attributions, so it shows once.
+			attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics and the GIS User Community",
+		});
+		expect(layerProps("satellite-labels-source", "satellite-labels-layer")).toMatchObject({
+			type: "raster",
+			beforeId: "clusters",
+		});
+		// The same attribution control stays mounted in both modes; with the
+		// raster sources in use it now includes the Esri attribution above.
+		expect(screen.getByTestId("attribution-control").dataset.position).toBe("bottom-left");
+		// The basemap style is untouched: the imagery is an overlay, so no
+		// style reload can drop the markers/cluster sources.
+		expect(mocks.mapProps.current?.mapStyle).toBe(mapStyleBefore);
+		expect(mocks.sourcesById.current["markers-source"]?.cluster).toBe(true);
+
+		// Switching back off removes both raster sources (and with them the
+		// Esri attribution from the shared control).
+		fireEvent.click(screen.getByTestId("satellite-switch"));
+		await waitFor(() => expect(mocks.sourcesById.current["satellite-source"]).toBeUndefined());
+		expect(mocks.sourcesById.current["satellite-labels-source"]).toBeUndefined();
+		expect(screen.getByTestId("attribution-control").dataset.position).toBe("bottom-left");
+	});
+
+	it("inserts satellite layers below the bottom marker layer in both clustering modes", async () => {
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+
+		// Clustering off: there is no clusters layer, so the satellite layers
+		// go directly below the markers layer.
+		fireEvent.click(screen.getByTestId("clusters-switch"));
+		await waitFor(() => expect(mocks.sourcesById.current["markers-source"]?.cluster).toBe(false));
+
+		fireEvent.click(screen.getByTestId("satellite-switch"));
+		await waitFor(() => expect(mocks.sourcesById.current["satellite-source"]).toBeDefined());
+		expect(layerProps("satellite-source", "satellite-layer")).toMatchObject({ beforeId: "markers-layer" });
+		expect(layerProps("satellite-labels-source", "satellite-labels-layer")).toMatchObject({
+			beforeId: "markers-layer",
+		});
+
+		// Clustering back on: the insertion point moves below the clusters
+		// layer, which react-map-gl applies with a layer move.
+		fireEvent.click(screen.getByTestId("clusters-switch"));
+		await waitFor(() => expect(mocks.sourcesById.current["markers-source"]?.cluster).toBe(true));
+		expect(layerProps("satellite-source", "satellite-layer")).toMatchObject({ beforeId: "clusters" });
+		expect(layerProps("satellite-labels-source", "satellite-labels-layer")).toMatchObject({ beforeId: "clusters" });
+	});
+
+	it("keeps the point details and spotlight when satellite mode is toggled", async () => {
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+
+		clickFeature({ i: 1 });
+		expect(await screen.findByText("Post details")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+
+		fireEvent.click(screen.getByTestId("satellite-switch"));
+		await waitFor(() => expect(mocks.sourcesById.current["satellite-source"]).toBeDefined());
+		expect(screen.getByText("Post details")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+
+		fireEvent.click(screen.getByTestId("satellite-switch"));
+		await waitFor(() => expect(mocks.sourcesById.current["satellite-source"]).toBeUndefined());
+		expect(screen.getByText("Post details")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
 	});
 
 	it("propagates renames from the sidebar to the cluster and the results", async () => {

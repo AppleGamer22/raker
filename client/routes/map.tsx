@@ -12,6 +12,7 @@ import Map, {
 	type MapLayerMouseEvent,
 	type MapRef,
 	NavigationControl,
+	AttributionControl,
 } from "react-map-gl/maplibre";
 import z from "zod";
 
@@ -31,6 +32,17 @@ import { useUser } from "@/hooks/user-provider";
 import { inPWA, primaryColor } from "@/lib/utils";
 
 import { applyPostOwnerRenameToHistories, historySearchDefaults, HistorySearchForm } from "./history";
+
+// Esri World Imagery satellite tiles (XYZ, note the {z}/{y}/{x} order in the
+// template) with the matching reference layer for place/boundary labels on
+// top of the imagery. No API key; attribution is required by Esri's terms.
+const satelliteAttribution = "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics and the GIS User Community";
+const satelliteTiles = [
+	"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+];
+const satelliteLabelsTiles = [
+	"https://services.arcgisonline.com/arcgis/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+];
 
 export const Route = createFileRoute("/map")({
 	component: MapSearch,
@@ -96,6 +108,8 @@ function MapSearch() {
 	// own marker — but keeps a selected point, which stays valid either way.
 	const [isClusteringEnabled, setIsClusteringEnabled] = useState(true);
 	const clustersSwitchId = useId();
+	const [isSatelliteEnabled, setIsSatelliteEnabled] = useState(false);
+	const satelliteSwitchId = useId();
 	const [cursor, setCursor] = useState<string>("");
 	const mapRef = useRef<MapRef>(null);
 	// Incremented whenever the selection is replaced or cleared outside a
@@ -263,6 +277,11 @@ function MapSearch() {
 			? "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
 			: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
 
+	// The bottom-most marker layer: satellite layers (mounted later, on
+	// toggle) must be inserted before it explicitly — MapLibre appends
+	// later-added layers on top of the stack regardless of JSX order.
+	const firstMarkerLayerId = isClusteringEnabled ? "clusters" : "markers-layer";
+
 	const onClick = useCallback(
 		(event: MapLayerMouseEvent) => {
 			const feature = event.features?.[0];
@@ -374,28 +393,43 @@ function MapSearch() {
 			{isSearching && <Progress className="pt-2" value={null} />}
 			<div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
 				<div className="relative isolate min-h-0 flex-1 overflow-hidden rounded-xl">
-					<label
-						htmlFor={clustersSwitchId}
-						className="absolute top-3 right-3 z-10 flex cursor-pointer items-center gap-2 rounded-md border bg-popover px-3 py-2 text-popover-foreground shadow-md"
-					>
-						<span className="text-xs font-medium">Clusters</span>
-						<Switch
-							id={clustersSwitchId}
-							checked={isClusteringEnabled}
-							onCheckedChange={(checked) => {
-								setIsClusteringEnabled(checked);
-								if (!checked) {
-									// A selected cluster cannot survive unclustering, but a
-									// selected point can, so only the cluster is dropped and
-									// the point selection (with its spotlight) is kept. The
-									// generation bump still invalidates any in-flight cluster
-									// click, which must not resurrect its cluster afterwards.
-									selectionGenerationRef.current += 1;
-									setSelectedCluster(null);
-								}
-							}}
-						/>
-					</label>
+					<div className="absolute top-3 right-3 z-10 flex gap-2">
+						<label
+							htmlFor={clustersSwitchId}
+							className="flex cursor-pointer items-center gap-2 rounded-md border bg-popover px-3 py-2 text-popover-foreground shadow-md"
+						>
+							<span className="text-xs font-medium">Clusters</span>
+							<Switch
+								id={clustersSwitchId}
+								aria-label="Clusters"
+								checked={isClusteringEnabled}
+								onCheckedChange={(checked) => {
+									setIsClusteringEnabled(checked);
+									if (!checked) {
+										// A selected cluster cannot survive unclustering, but a
+										// selected point can, so only the cluster is dropped and
+										// the point selection (with its spotlight) is kept. The
+										// generation bump still invalidates any in-flight cluster
+										// click, which must not resurrect its cluster afterwards.
+										selectionGenerationRef.current += 1;
+										setSelectedCluster(null);
+									}
+								}}
+							/>
+						</label>
+						<label
+							htmlFor={satelliteSwitchId}
+							className="flex cursor-pointer items-center gap-2 rounded-md border bg-popover px-3 py-2 text-popover-foreground shadow-md"
+						>
+							<span className="text-xs font-medium">Satellite</span>
+							<Switch
+								id={satelliteSwitchId}
+								aria-label="Satellite"
+								checked={isSatelliteEnabled}
+								onCheckedChange={setIsSatelliteEnabled}
+							/>
+						</label>
+					</div>
 					<Map
 						ref={mapRef}
 						mapLib={maplibregl}
@@ -415,6 +449,33 @@ function MapSearch() {
 						attributionControl={false}
 						renderWorldCopies={false}
 					>
+						{/* Satellite imagery and its place labels cover the vector basemap
+							but stay below the markers, clusters and spotlight: they are
+							inserted before the bottom-most marker layer, and react-map-gl
+							moves them when the insertion point changes with clustering. */}
+						{isSatelliteEnabled && (
+							<CleanSource
+								id="satellite-source"
+								type="raster"
+								tiles={satelliteTiles}
+								tileSize={256}
+								attribution={satelliteAttribution}
+							>
+								<CleanLayer id="satellite-layer" type="raster" beforeId={firstMarkerLayerId} />
+							</CleanSource>
+						)}
+						{isSatelliteEnabled && (
+							<CleanSource
+								id="satellite-labels-source"
+								type="raster"
+								tiles={satelliteLabelsTiles}
+								tileSize={256}
+								attribution={satelliteAttribution}
+							>
+								<CleanLayer id="satellite-labels-layer" type="raster" beforeId={firstMarkerLayerId} />
+							</CleanSource>
+						)}
+
 						{/* The source is keyed by the clustering state: react-map-gl only
 							applies data updates to a geojson source, so toggling cluster
 							options requires re-creating it. The layers are likewise keyed
@@ -452,6 +513,13 @@ function MapSearch() {
 						)}
 
 						<NavigationControl position="bottom-right" />
+						{/* One attribution control for both modes: the map's built-in one
+							is disabled above, and this declarative one (bottom-left, clear
+							of the zoom controls) collects the attribution of every source
+							in use — the basemap normally, plus the Esri imagery/labels in
+							satellite mode. It shrink-wraps its text on larger screens; the
+							small-screen width cap lives in styles.css. */}
+						<AttributionControl position="bottom-left" />
 					</Map>
 				</div>
 				{details && !isMobile && (
