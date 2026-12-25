@@ -91,6 +91,49 @@ export default defineConfig(({ command }) => {
 		build: {
 			sourcemap: true,
 			outDir: "vdist",
+			// Just above the unsplittable chunks: maplibre-gl ships as a single
+			// module (vendor-maplibre, ~1.04 MB) and so does its worker
+			// (~506 kB), so no grouping can take them under the 500 kB default.
+			// Everything else is split into vendor chunks below the limit.
+			chunkSizeWarningLimit: 1100,
+			rolldownOptions: {
+				output: {
+					codeSplitting: {
+						groups: [
+							{
+								name: "vendor-react",
+								test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+								priority: 40,
+							},
+							{
+								name: "vendor-maplibre",
+								test: /node_modules[\\/]maplibre-gl[\\/]/,
+								priority: 30,
+							},
+							{
+								name: "vendor-ui",
+								test: /node_modules[\\/]@base-ui[\\/]/,
+								priority: 20,
+							},
+							{
+								name: "vendor-tanstack",
+								test: /node_modules[\\/]@tanstack[\\/]/,
+								priority: 20,
+							},
+							{
+								name: "vendor-mediapipe",
+								test: /node_modules[\\/]@mediapipe[\\/]/,
+								priority: 10,
+							},
+							{
+								name: "vendor",
+								test: /node_modules[\\/]/,
+								priority: 1,
+							},
+						],
+					},
+				},
+			},
 		},
 		dev: {
 			sourcemap: {
