@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement, forwardRef, useEffect, useImperativeHandle, type ComponentType, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
@@ -64,12 +64,15 @@ vi.mock("react-map-gl/maplibre", () => {
 		mocks.sourcesById.current[props.id as string] = props;
 		mocks.lastSourceProps.current = props;
 		// Mirror the real source lifecycle so unmounted sources disappear from
-		// the by-id registry.
+		// the by-id registry — unless a replacement source with the same id
+		// (e.g. after a key change) has already taken its place there.
 		useEffect(
 			() => () => {
-				delete mocks.sourcesById.current[props.id as string];
+				if (mocks.sourcesById.current[props.id as string] === props) {
+					delete mocks.sourcesById.current[props.id as string];
+				}
 			},
-			[props.id],
+			[props],
 		);
 		return <div>{props.children as ReactNode}</div>;
 	};
@@ -209,6 +212,14 @@ function currentLayerIds(): string[] {
 		.map((child) => (child as { props: { id: string } }).props.id);
 }
 
+/** Coordinates currently held by the mocked spotlight source, if it is mounted. */
+function spotlightCoordinates(): Array<[number, number]> | undefined {
+	const spotlight = mocks.sourcesById.current["spotlight-source"] as
+		| { data: { features: Array<{ geometry: { coordinates: [number, number] } }> } }
+		| undefined;
+	return spotlight?.data.features.map((feature) => feature.geometry.coordinates);
+}
+
 /** Props of the layer with the given id inside the given mocked source. */
 function layerProps(sourceId: string, layerId: string): Record<string, unknown> | undefined {
 	const children = (mocks.sourcesById.current[sourceId]?.children ?? []) as unknown;
@@ -345,6 +356,237 @@ describe("map clustering sidebar", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Close" }));
 		await waitFor(() => expect(mocks.sourcesById.current["spotlight-source"]).toBeUndefined());
 		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 1 });
+	});
+
+	it("spotlights the selected point while its details are open", async () => {
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+		expect(mocks.sourcesById.current["spotlight-source"]).toBeUndefined();
+
+		clickFeature({ i: 1 });
+		await screen.findByText("Post details");
+
+		// The selection re-renders on a dedicated layer holding exactly the
+		// clicked point's coordinates, and the rest of the map dims.
+		const spotlight = mocks.sourcesById.current["spotlight-source"] as {
+			data: { features: Array<{ geometry: { coordinates: [number, number] } }> };
+		};
+		expect(spotlight.data.features.map((feature) => feature.geometry.coordinates)).toEqual([[20.01, 40.01]]);
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({
+			"circle-opacity": 0.25,
+			"circle-stroke-opacity": 0.25,
+		});
+
+		// Closing the sidebar reverts everything.
+		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		await waitFor(() => expect(mocks.sourcesById.current["spotlight-source"]).toBeUndefined());
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 1 });
+	});
+
+	it("spotlights only the selected point in non-cluster mode", async () => {
+		renderMapSearch([makeHistory(0), makeHistory(1), makeHistory(2)]);
+
+		// Clustering off: every point is its own marker, with no cluster layers.
+		fireEvent.click(screen.getByTestId("clusters-switch"));
+		await waitFor(() => expect(mocks.lastSourceProps.current?.cluster).toBe(false));
+		expect(mocks.mapProps.current?.interactiveLayerIds).toEqual(["markers-layer"]);
+		expect(currentLayerIds()).toEqual(["markers-layer"]);
+
+		clickFeature({ i: 2 });
+		expect(await screen.findByText("alice:post-2")).toBeTruthy();
+
+		// Exactly the clicked point is spotlit; the other markers dim and no
+		// cluster layers exist to highlight.
+		expect(spotlightCoordinates()).toEqual([[20.02, 40.02]]);
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({
+			"circle-opacity": 0.25,
+			"circle-stroke-opacity": 0.25,
+		});
+		expect(layerProps("markers-source", "clusters")).toBeUndefined();
+		expect(layerProps("markers-source", "cluster-count")).toBeUndefined();
+
+		// Clicking another point moves the spotlight to just that point.
+		clickFeature({ i: 0 });
+		expect(await screen.findByText("alice:post-0")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20, 40]]);
+
+		// Closing the sidebar reverts everything.
+		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		await waitFor(() => expect(mocks.sourcesById.current["spotlight-source"]).toBeUndefined());
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 1 });
+	});
+
+	it("moves the spotlight when switching between a cluster and a point", async () => {
+		const source = await makeSource();
+		vi.mocked(source.getClusterLeaves).mockResolvedValue([makeLeaf(0, 7, 2), makeLeaf(1, 7, 2)]);
+		vi.mocked(source.getClusterExpansionZoom).mockResolvedValue(6);
+
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+
+		clickFeature({ cluster: true, cluster_id: 7, point_count: 2 });
+		await screen.findByText("2 posts in this cluster");
+		expect(spotlightCoordinates()).toEqual([
+			[20, 40],
+			[20.01, 40.01],
+		]);
+
+		// Selecting a point shrinks the spotlight to that point alone...
+		clickFeature({ i: 1 });
+		expect(await screen.findByText("Post details")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+
+		// ...and selecting the cluster again restores all of its points.
+		clickFeature({ cluster: true, cluster_id: 7, point_count: 2 });
+		await screen.findByText("2 posts in this cluster");
+		expect(spotlightCoordinates()).toEqual([
+			[20, 40],
+			[20.01, 40.01],
+		]);
+	});
+
+	it("removes the spotlight when clustering is switched off with a cluster selected", async () => {
+		const source = await makeSource();
+		vi.mocked(source.getClusterLeaves).mockResolvedValue([makeLeaf(0, 7, 2), makeLeaf(1, 7, 2)]);
+		vi.mocked(source.getClusterExpansionZoom).mockResolvedValue(6);
+
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+		clickFeature({ cluster: true, cluster_id: 7, point_count: 2 });
+		await screen.findByText("2 posts in this cluster");
+		expect(spotlightCoordinates()).toHaveLength(2);
+
+		fireEvent.click(screen.getByTestId("clusters-switch"));
+
+		await waitFor(() => expect(screen.queryByText(/posts in this cluster/)).toBeNull());
+		await waitFor(() => expect(mocks.sourcesById.current["spotlight-source"]).toBeUndefined());
+		expect(mocks.lastSourceProps.current?.cluster).toBe(false);
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 1 });
+	});
+
+	it("keeps the point details and spotlight when clustering is switched off", async () => {
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+
+		clickFeature({ i: 1 });
+		expect(await screen.findByText("Post details")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+
+		fireEvent.click(screen.getByTestId("clusters-switch"));
+
+		// The source is now unclustered, but the point selection survives the
+		// switch: the panel stays open on the same post, its marker stays
+		// spotlit, and the other markers stay dimmed.
+		await waitFor(() => expect(mocks.sourcesById.current["markers-source"]?.cluster).toBe(false));
+		expect(mocks.mapProps.current?.interactiveLayerIds).toEqual(["markers-layer"]);
+		expect(screen.getByText("Post details")).toBeTruthy();
+		expect(screen.getByText("alice:post-1")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({
+			"circle-opacity": 0.25,
+			"circle-stroke-opacity": 0.25,
+		});
+		expect(layerProps("markers-source", "clusters")).toBeUndefined();
+	});
+
+	it("keeps the point selection when clustering is switched back on", async () => {
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+
+		// Select a point in non-cluster mode...
+		fireEvent.click(screen.getByTestId("clusters-switch"));
+		await waitFor(() => expect(mocks.sourcesById.current["markers-source"]?.cluster).toBe(false));
+		clickFeature({ i: 1 });
+		expect(await screen.findByText("Post details")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+
+		// ...and switch clustering back on: the point selection, its panel
+		// and its spotlight all survive, with the cluster layers dimmed.
+		fireEvent.click(screen.getByTestId("clusters-switch"));
+		await waitFor(() => expect(mocks.sourcesById.current["markers-source"]?.cluster).toBe(true));
+		expect(mocks.mapProps.current?.interactiveLayerIds).toEqual(["clusters", "cluster-count", "markers-layer"]);
+		expect(screen.getByText("Post details")).toBeTruthy();
+		expect(screen.getByText("alice:post-1")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 0.25 });
+		expect(layerProps("markers-source", "clusters")?.paint).toMatchObject({ "circle-opacity": 0.25 });
+		expect(layerProps("markers-source", "cluster-count")?.paint).toMatchObject({ "text-opacity": 0.25 });
+
+		// Switching off again still keeps it.
+		fireEvent.click(screen.getByTestId("clusters-switch"));
+		await waitFor(() => expect(mocks.sourcesById.current["markers-source"]?.cluster).toBe(false));
+		expect(screen.getByText("Post details")).toBeTruthy();
+		expect(screen.getByText("alice:post-1")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 0.25 });
+	});
+
+	it("closes the point details and spotlight when a new search is submitted", async () => {
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+
+		clickFeature({ i: 1 });
+		expect(await screen.findByText("Post details")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+
+		fireEvent.click(screen.getByText("run search"));
+
+		await waitFor(() => expect(screen.queryByText("Post details")).toBeNull());
+		await waitFor(() => expect(mocks.sourcesById.current["spotlight-source"]).toBeUndefined());
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 1 });
+	});
+
+	it("ignores a cluster click that resolves after clustering was switched off", async () => {
+		const source = await makeSource();
+		let resolveLeaves: (leaves: unknown[]) => void = () => {};
+		vi.mocked(source.getClusterLeaves).mockImplementation(
+			() =>
+				new Promise<unknown[]>((resolve) => {
+					resolveLeaves = resolve;
+				}),
+		);
+		vi.mocked(source.getClusterExpansionZoom).mockResolvedValue(6);
+
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+		clickFeature({ cluster: true, cluster_id: 7, point_count: 2 });
+		await waitFor(() => expect(vi.mocked(source.getClusterLeaves)).toHaveBeenCalled());
+
+		// Clustering is switched off while the leaf lookup is still in flight;
+		// when it resolves, the stale cluster must not be resurrected over the
+		// unclustered map (which would spotlight all of its points).
+		fireEvent.click(screen.getByTestId("clusters-switch"));
+		await act(async () => {
+			resolveLeaves([makeLeaf(0, 7, 2), makeLeaf(1, 7, 2)]);
+		});
+
+		expect(screen.queryByText(/posts in this cluster/)).toBeNull();
+		expect(mocks.sourcesById.current["spotlight-source"]).toBeUndefined();
+		expect(mocks.lastSourceProps.current?.cluster).toBe(false);
+		expect(layerProps("markers-source", "markers-layer")?.paint).toMatchObject({ "circle-opacity": 1 });
+	});
+
+	it("ignores a stale cluster resolution after a point was clicked", async () => {
+		const source = await makeSource();
+		let resolveLeaves: (leaves: unknown[]) => void = () => {};
+		vi.mocked(source.getClusterLeaves).mockImplementation(
+			() =>
+				new Promise<unknown[]>((resolve) => {
+					resolveLeaves = resolve;
+				}),
+		);
+		vi.mocked(source.getClusterExpansionZoom).mockResolvedValue(6);
+
+		renderMapSearch([makeHistory(0), makeHistory(1)]);
+		clickFeature({ cluster: true, cluster_id: 7, point_count: 2 });
+		await waitFor(() => expect(vi.mocked(source.getClusterLeaves)).toHaveBeenCalled());
+
+		// A point is clicked while the leaf lookup is in flight; the late
+		// cluster resolution must not replace the point's details or spotlight.
+		clickFeature({ i: 0 });
+		expect(await screen.findByText("alice:post-0")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20, 40]]);
+
+		await act(async () => {
+			resolveLeaves([makeLeaf(0, 7, 2), makeLeaf(1, 7, 2)]);
+		});
+
+		expect(screen.queryByText(/posts in this cluster/)).toBeNull();
+		expect(screen.getByText("Post details")).toBeTruthy();
+		expect(spotlightCoordinates()).toEqual([[20, 40]]);
 	});
 
 	it("ignores cluster clicks when the source is not a GeoJSON source", () => {

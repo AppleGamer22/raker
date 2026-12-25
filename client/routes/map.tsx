@@ -91,14 +91,22 @@ function MapSearch() {
 	const [isSearching, setIsSearching] = useState(false);
 	const [selectedPoint, setSelectedPoint] = useState<ScrapeResponse | null>(null);
 	const [selectedCluster, setSelectedCluster] = useState<{ id: number; histories: ScrapeResponse[] } | null>(null);
-	// Toggling clustering off closes the panel: without clusters there are no
-	// cluster features to select, and every point renders as its own marker.
+	// Toggling clustering off drops a selected cluster — without clusters
+	// there are no cluster features to select, and every point renders as its
+	// own marker — but keeps a selected point, which stays valid either way.
 	const [isClusteringEnabled, setIsClusteringEnabled] = useState(true);
 	const clustersSwitchId = useId();
 	const [cursor, setCursor] = useState<string>("");
 	const mapRef = useRef<MapRef>(null);
+	// Incremented whenever the selection is replaced or cleared outside a
+	// cluster click, so a cluster click's async leaf lookup can tell that its
+	// result is stale (clustering switched off, a point clicked, a new search
+	// submitted while it was in flight) and drop it instead of resurrecting
+	// the cluster selection over the newer state.
+	const selectionGenerationRef = useRef(0);
 
 	const closeDetails = useCallback(() => {
+		selectionGenerationRef.current += 1;
 		setSelectedPoint(null);
 		setSelectedCluster(null);
 	}, []);
@@ -151,10 +159,11 @@ function MapSearch() {
 		};
 	}, [histories]);
 
-	// While a cluster is selected on a non-mobile screen, the spotlight effect
-	// recedes everything else on the map and re-draws the selection's points
-	// on a dedicated full-opacity layer (see spotlightLayerStyle).
-	const hasSpotlight = !isMobile && selectedCluster !== null;
+	// While a cluster or a single point is selected on a non-mobile screen,
+	// the spotlight effect recedes everything else on the map and re-draws
+	// the selection on a dedicated full-opacity layer (see
+	// spotlightLayerStyle).
+	const hasSpotlight = !isMobile && details !== null;
 
 	const layerStyle = useMemo<LayerProps>(() => {
 		return {
@@ -166,9 +175,9 @@ function MapSearch() {
 				"circle-color": primaryColor,
 				"circle-stroke-width": 2,
 				"circle-stroke-color": computedTheme === "dark" ? "white" : "black",
-				// While the spotlight is active, every point dims here; the ones
-				// inside the selected cluster are covered by their full-opacity
-				// twins on the spotlight layer, which sits above this one.
+				// While the spotlight is active, every point dims here; the
+				// selected ones are covered by their full-opacity twins on the
+				// spotlight layer, which sits above this one.
 				"circle-opacity": hasSpotlight ? 0.25 : 1,
 				"circle-stroke-opacity": hasSpotlight ? 0.25 : 1,
 			},
@@ -213,14 +222,17 @@ function MapSearch() {
 		};
 	}, [hasSpotlight]);
 
-	// The selected cluster's points as their own features, drawn by the
-	// spotlight layer above the markers layer. Pure data instead of feature
-	// state: a fresh source is guaranteed to render, and it keeps working no
-	// matter how the clustering pipeline re-indexes the original features.
+	// The selection's points — the selected cluster's leaves, or the single
+	// selected point — as their own features, drawn by the spotlight layer
+	// above the markers layer. Derived from `details`, the panel's content,
+	// so the spotlight can never highlight anything other than what the panel
+	// shows. Pure data instead of feature state: a fresh source is guaranteed
+	// to render, and it keeps working no matter how the clustering pipeline
+	// re-indexes the original features.
 	const spotlightData = useMemo(() => {
 		return {
 			type: "FeatureCollection" as const,
-			features: (selectedCluster?.histories ?? []).map((history) => ({
+			features: (details?.histories ?? []).map((history) => ({
 				type: "Feature" as const,
 				properties: {},
 				geometry: {
@@ -229,7 +241,7 @@ function MapSearch() {
 				},
 			})),
 		};
-	}, [selectedCluster]);
+	}, [details]);
 
 	const spotlightLayerStyle = useMemo<LayerProps>(() => {
 		return {
@@ -266,6 +278,9 @@ function MapSearch() {
 					return;
 				}
 
+				selectionGenerationRef.current += 1;
+				const generation = selectionGenerationRef.current;
+
 				// Open a sidebar with the cluster's posts and ease out to the zoom
 				// level at which the cluster splits into its points.
 				Promise.all([
@@ -273,6 +288,12 @@ function MapSearch() {
 					source.getClusterExpansionZoom(clusterId),
 				])
 					.then(([leaves, expansionZoom]) => {
+						// A newer selection action superseded this click while the
+						// leaves were being read: drop the stale cluster instead of
+						// highlighting it over the current selection.
+						if (selectionGenerationRef.current !== generation) {
+							return;
+						}
 						setSelectedCluster({
 							id: clusterId,
 							histories: leaves
@@ -300,6 +321,7 @@ function MapSearch() {
 
 			const historyIndex = feature.properties?.i as number | undefined;
 			if (historyIndex !== undefined && histories[historyIndex]) {
+				selectionGenerationRef.current += 1;
 				setSelectedCluster(null);
 				setSelectedPoint(histories[historyIndex]);
 			}
@@ -330,8 +352,8 @@ function MapSearch() {
 				setTotalCount={setTotalCount}
 				setHistorySearchPending={setIsSearching}
 				onSearchSubmit={async ({ categories, exclusive, ownersSearchValue, types, page, dates }) => {
-					// A new search replaces the results the cluster was built from.
-					setSelectedCluster(null);
+					// A new search replaces the results the selection was built from.
+					closeDetails();
 					await navigate({
 						search: {
 							types,
@@ -363,6 +385,12 @@ function MapSearch() {
 							onCheckedChange={(checked) => {
 								setIsClusteringEnabled(checked);
 								if (!checked) {
+									// A selected cluster cannot survive unclustering, but a
+									// selected point can, so only the cluster is dropped and
+									// the point selection (with its spotlight) is kept. The
+									// generation bump still invalidates any in-flight cluster
+									// click, which must not resurrect its cluster afterwards.
+									selectionGenerationRef.current += 1;
 									setSelectedCluster(null);
 								}
 							}}
@@ -389,7 +417,10 @@ function MapSearch() {
 					>
 						{/* The source is keyed by the clustering state: react-map-gl only
 							applies data updates to a geojson source, so toggling cluster
-							options requires re-creating it. */}
+							options requires re-creating it. The layers are likewise keyed
+							by the spotlight state, so the dimming paint is always applied
+							when a layer is created rather than relying on it to land on a
+							layer whose source was just re-created. */}
 						<CleanSource
 							key={isClusteringEnabled ? "clustered" : "unclustered"}
 							id="markers-source"
@@ -399,16 +430,23 @@ function MapSearch() {
 							clusterRadius={40}
 							clusterMaxZoom={14}
 						>
-							{isClusteringEnabled && <CleanLayer {...clusterLayerStyle} />}
-							{isClusteringEnabled && <CleanLayer {...clusterCountLayerStyle} />}
-							<CleanLayer {...layerStyle} />
+							{isClusteringEnabled && (
+								<CleanLayer key={`clusters-${hasSpotlight}`} {...clusterLayerStyle} />
+							)}
+							{isClusteringEnabled && (
+								<CleanLayer key={`cluster-count-${hasSpotlight}`} {...clusterCountLayerStyle} />
+							)}
+							<CleanLayer key={`markers-${hasSpotlight}`} {...layerStyle} />
 						</CleanSource>
 
-						{/* The spotlight twin of the selected cluster's points: drawn
-							above the markers layer at full opacity, while everything
-							else on the map dims to 25%. */}
-						{hasSpotlight && (
-							<CleanSource id="spotlight-source" type="geojson" data={spotlightData}>
+						{/* The spotlight twin of the selection (the selected cluster's
+							points, or the single selected point): drawn above the
+							markers layer at full opacity, while everything else on the
+							map dims to 25%. The source is keyed by the selection so its
+							data is always created holding exactly the current
+							selection's points, never left over from a previous one. */}
+						{hasSpotlight && details && (
+							<CleanSource key={details.key} id="spotlight-source" type="geojson" data={spotlightData}>
 								<CleanLayer {...spotlightLayerStyle} />
 							</CleanSource>
 						)}
