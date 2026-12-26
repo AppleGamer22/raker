@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
 	easeTo: vi.fn<(options: unknown) => void>(),
 	getSource: vi.fn<() => unknown>(),
 	histories: [] as ScrapeResponse[],
+	// Whether the mocked useIsMobile reports a mobile viewport; jsdom's
+	// default viewport is desktop-sized.
+	isMobile: { current: false },
 	// The props of every source the mocked Map/Source components rendered with, by id.
 	sourcesById: { current: {} as Record<string, Record<string, unknown>> },
 	// The latest props the mocked Map/Source components rendered with.
@@ -141,6 +144,7 @@ vi.mock("@/routes/history", async (importOriginal) => {
 });
 
 vi.mock("@/hooks/user-provider", () => ({ useUser: () => ({ username: "tester" }) }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => mocks.isMobile.current }));
 vi.mock("@/hooks/theme-provider", () => ({
 	useTheme: () => ({ theme: "light", computedTheme: "light", setTheme: vi.fn<() => void>() }),
 }));
@@ -251,6 +255,7 @@ describe("map clustering sidebar", () => {
 		mocks.lastSourceProps.current = null;
 		mocks.sourcesById.current = {};
 		mocks.getSource.mockReturnValue(null);
+		mocks.isMobile.current = false;
 	});
 
 	it("opens the sidebar with the cluster's posts and eases to the expansion zoom", async () => {
@@ -775,6 +780,31 @@ describe("map clustering sidebar", () => {
 		await waitFor(() => expect(mocks.sourcesById.current["satellite-source"]).toBeUndefined());
 		expect(screen.getByText("Post details")).toBeTruthy();
 		expect(spotlightCoordinates()).toEqual([[20.01, 40.01]]);
+	});
+
+	it("does not focus the pagination input when the cluster sheet opens on mobile", async () => {
+		mocks.isMobile.current = true;
+		// 45 posts exceed the grid's 30-per-page default, so the sheet opens
+		// with the pagination bar — whose page number input is otherwise the
+		// first tabbable element inside the dialog.
+		const histories = Array.from({ length: 45 }, (_, index) => makeHistory(index));
+		const source = await makeSource();
+		vi.mocked(source.getClusterLeaves).mockResolvedValue(histories.map((_, index) => makeLeaf(index, 7, 45)));
+		vi.mocked(source.getClusterExpansionZoom).mockResolvedValue(8);
+
+		renderMapSearch(histories);
+		clickFeature({ cluster: true, cluster_id: 7, point_count: 45 });
+		expect(await screen.findByText("45 posts in this cluster")).toBeTruthy();
+
+		// The inputs exist (the pagination bar sits at the start and the end of
+		// the scroll area), but opening the sheet must leave focus untouched
+		// instead of engaging one of them (which pops the mobile keyboard).
+		const pageInputs = screen.getAllByLabelText("Current page");
+		await act(async () => {});
+		for (const pageInput of pageInputs) {
+			expect(document.activeElement).not.toBe(pageInput);
+		}
+		expect(document.activeElement).toBe(document.body);
 	});
 
 	it("propagates renames from the sidebar to the cluster and the results", async () => {

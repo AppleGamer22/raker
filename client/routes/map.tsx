@@ -559,7 +559,17 @@ function MapSearch() {
 							position does not affect the map's layout. The explicit height
 							gives the grid room to scroll internally, like the desktop
 							sidebar. */}
-						<SheetContent side="bottom" className="gap-0 p-3 data-[side=bottom]:h-[85dvh]">
+						{/* `initialFocus={false}` keeps the dialog from moving focus when it opens:
+						the default focuses the first tabbable element inside, which for
+						a multi-page cluster is the pagination's page number input —
+						engaging it (and popping the mobile keyboard) the moment the
+						sheet opens. Escape and tapping the backdrop still close the
+						sheet, and the input is tapped deliberately to type. */}
+						<SheetContent
+							side="bottom"
+							className="gap-0 p-3 data-[side=bottom]:h-[85dvh]"
+							initialFocus={false}
+						>
 							{details && (
 								<>
 									{/* pr-8 keeps the title clear of the sheet's built-in close button. */}
