@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/AppleGamer22/raker/server/authenticator"
@@ -169,8 +171,85 @@ func (server *RakerServer) GetUserFromHeader(header http.Header) (*db.User, erro
 	return nil, nil
 }
 
+// originMatches reports whether origin matches any of the configured RP
+// origins, comparing scheme and host case-insensitively (as go-webauthn does
+// for fully-qualified origins) and falling back to exact string equality.
+func originMatches(origin string, origins []string) bool {
+	if origin == "" {
+		return false
+	}
+	parsedOrigin, originErr := url.Parse(origin)
+	for _, candidate := range origins {
+		if origin == candidate {
+			return true
+		}
+		parsedCandidate, candidateErr := url.Parse(candidate)
+		if originErr != nil || candidateErr != nil {
+			continue
+		}
+		if parsedOrigin.Host == "" || parsedCandidate.Host == "" {
+			continue
+		}
+		if strings.EqualFold(parsedOrigin.Scheme, parsedCandidate.Scheme) && strings.EqualFold(parsedOrigin.Host, parsedCandidate.Host) {
+			return true
+		}
+	}
+	return false
+}
+
+// devOriginsFrom filters origins down to those on the given RP ID host (or a
+// subdomain of it), so the dev instance reuses the primary RPOrigins list.
+func devOriginsFrom(rpid string, origins []string) []string {
+	var derived []string
+	for _, candidate := range origins {
+		parsed, err := url.Parse(candidate)
+		if err != nil || parsed.Host == "" {
+			continue
+		}
+		host := parsed.Hostname()
+		if strings.EqualFold(host, rpid) || strings.HasSuffix(strings.ToLower(host), "."+strings.ToLower(rpid)) {
+			derived = append(derived, candidate)
+		}
+	}
+	return derived
+}
+
+// webAuthnForOrigin selects the dev instance when origin is one of the
+// RPOrigins entries on the DevRPID host, otherwise the primary instance.
+func (server *RakerServer) webAuthnForOrigin(origin string) *webauthn.WebAuthn {
+	devOrigins := devOriginsFrom(server.Configuration.DevRPID, server.Configuration.RPOrigins)
+	if server.WebAuthnDev != nil && originMatches(origin, devOrigins) {
+		return server.WebAuthnDev
+	}
+	return server.WebAuthn
+}
+
+func (server *RakerServer) webAuthnForContext(ctx context.Context) *webauthn.WebAuthn {
+	origin, _ := ctx.Value(requestOriginKey).(string)
+	return server.webAuthnForOrigin(origin)
+}
+
+// webAuthnForSession selects the instance that began the session, recorded
+// via WebAuthnSession.RPID. Sessions without one use the primary instance.
+func (server *RakerServer) webAuthnForSession(session authenticator.WebAuthnSession) *webauthn.WebAuthn {
+	if server.WebAuthnDev != nil && session.RPID != "" && session.RPID == server.Configuration.DevRPID {
+		return server.WebAuthnDev
+	}
+	return server.WebAuthn
+}
+
+func (server *RakerServer) rpidOf(instance *webauthn.WebAuthn) string {
+	if server.WebAuthnDev != nil && instance == server.WebAuthnDev {
+		return server.Configuration.DevRPID
+	}
+	return server.Configuration.RPID
+}
+
 func (server *RakerServer) NewAuthGate() connect.RequestGateFunc {
 	return func(ctx context.Context, spec connect.Spec, peer connect.Peer, header http.Header) (context.Context, error) {
+		if origin := header.Get("Origin"); origin != "" {
+			ctx = context.WithValue(ctx, requestOriginKey, origin)
+		}
 		if _, ok := unauthenticatedProcedures[spec.Procedure]; ok {
 			// sign-in/up
 			return ctx, nil
@@ -276,7 +355,8 @@ func (server *RakerServer) BeginSignUp(ctx context.Context, request *passkey.Beg
 	}
 
 	userEntity := &authenticator.UserEntity{ID: user.ID, Username: user.Username}
-	options, sessionData, err := server.WebAuthn.BeginRegistration(userEntity)
+	webAuthn := server.webAuthnForContext(ctx)
+	options, sessionData, err := webAuthn.BeginRegistration(userEntity)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -286,6 +366,7 @@ func (server *RakerServer) BeginSignUp(ctx context.Context, request *passkey.Beg
 		WebAuthnSession: *sessionData,
 		UserID:          userEntity.ID,
 		Username:        userEntity.Username,
+		RPID:            server.rpidOf(webAuthn),
 	})
 
 	optionsJSON, _ := json.Marshal(options)
@@ -315,7 +396,7 @@ func (server *RakerServer) FinishSignUp(ctx context.Context, request *passkey.Fi
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	userEntity := &authenticator.UserEntity{ID: sessionData.UserID, Username: sessionData.Username}
-	credential, err := server.WebAuthn.FinishRegistration(userEntity, sessionData.WebAuthnSession, httpReq)
+	credential, err := server.webAuthnForSession(sessionData).FinishRegistration(userEntity, sessionData.WebAuthnSession, httpReq)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("passkey verification failed: %w", err))
 	}
@@ -383,13 +464,14 @@ func (server *RakerServer) FinishSignUp(ctx context.Context, request *passkey.Fi
 // BeginSignIn implements [v1connect.RakerServerHandler].
 func (server *RakerServer) BeginSignIn(ctx context.Context, request *passkey.BeginSignInRequest) (*passkey.BeginSignInResponse, error) {
 	// Discoverable/Passkey flow (allowCredentials will be empty)
-	options, sessionData, err := server.WebAuthn.BeginDiscoverableLogin()
+	webAuthn := server.webAuthnForContext(ctx)
+	options, sessionData, err := webAuthn.BeginDiscoverableLogin()
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
 	sessionID := uuid.NewString()
-	server.WebAuthnSessionStore.Set(sessionID, authenticator.WebAuthnSession{WebAuthnSession: *sessionData})
+	server.WebAuthnSessionStore.Set(sessionID, authenticator.WebAuthnSession{WebAuthnSession: *sessionData, RPID: server.rpidOf(webAuthn)})
 
 	optionsJSON, _ := json.Marshal(options.Response)
 
@@ -414,7 +496,7 @@ func (server *RakerServer) FinishSignIn(ctx context.Context, request *passkey.Fi
 
 	var loggedInUser *db.User
 
-	credential, err := server.WebAuthn.FinishDiscoverableLogin(
+	credential, err := server.webAuthnForSession(sessionData).FinishDiscoverableLogin(
 		func(rawID []byte, userHandle []byte) (webauthn.User, error) {
 			// Extract UUID from passkey's userHandle
 			userID, err := uuid.FromBytes(userHandle)

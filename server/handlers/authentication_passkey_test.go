@@ -33,6 +33,8 @@ import (
 const (
 	testRPID        = "example.com"
 	testRPOrigin    = "https://example.com"
+	testDevRPID     = "dev.example.com"
+	testDevRPOrigin = "https://dev.example.com"
 	testJWTSecret   = "passkey-test-secret"
 	testPasskeyName = "test laptop"
 )
@@ -180,11 +182,19 @@ func newPasskeyTestServer(t *testing.T) (*RakerServer, sqlmock.Sqlmock, string, 
 // headers (e.g. Set-Cookie from ApproveSession) stay accessible.
 func callRPC(t *testing.T, baseURL, procedure string, request proto.Message) (*http.Response, []byte) {
 	t.Helper()
+	return callRPCWithOrigin(t, baseURL, procedure, request, "")
+}
+
+func callRPCWithOrigin(t *testing.T, baseURL, procedure string, request proto.Message, origin string) (*http.Response, []byte) {
+	t.Helper()
 	body, err := protojson.Marshal(request)
 	require.NoError(t, err)
 	httpReq, err := http.NewRequest(http.MethodPost, baseURL+procedure, bytes.NewReader(body))
 	require.NoError(t, err)
 	httpReq.Header.Set("Content-Type", "application/json")
+	if origin != "" {
+		httpReq.Header.Set("Origin", origin)
+	}
 	resp, err := http.DefaultClient.Do(httpReq)
 	require.NoError(t, err)
 	defer resp.Body.Close()
@@ -689,4 +699,225 @@ func TestPasskeyManagement(t *testing.T) {
 		assert.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
+}
+
+// configureDevRP attaches a second (dev) relying-party instance to a test
+// server, mirroring a configured DevRPID with the dev origin already listed
+// in RPOrigins (from which the dev origins are derived).
+func configureDevRP(t *testing.T, server *RakerServer) {
+	t.Helper()
+	devInstance, err := newWebAuthnInstance(testDevRPID, devOriginsFrom(testDevRPID, append(server.Configuration.RPOrigins, testDevRPOrigin)))
+	require.NoError(t, err)
+	server.WebAuthnDev = devInstance
+	server.Configuration.DevRPID = testDevRPID
+	server.Configuration.RPOrigins = append(server.Configuration.RPOrigins, testDevRPOrigin)
+}
+
+func TestOriginMatches(t *testing.T) {
+	cases := []struct {
+		name    string
+		origin  string
+		origins []string
+		want    bool
+	}{
+		{"exact match", testDevRPOrigin, []string{testDevRPOrigin}, true},
+		{"case insensitive", "HTTPS://DEV.EXAMPLE.COM", []string{testDevRPOrigin}, true},
+		{"second entry matches", testRPOrigin, []string{testDevRPOrigin, testRPOrigin}, true},
+		{"port differs", "https://dev.example.com:5173", []string{testDevRPOrigin}, false},
+		{"scheme differs", "http://dev.example.com", []string{testDevRPOrigin}, false},
+		{"different host", "https://evil.example.com", []string{testDevRPOrigin}, false},
+		{"empty origin", "", []string{testDevRPOrigin}, false},
+		{"no origins", testDevRPOrigin, nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, originMatches(tc.origin, tc.origins))
+		})
+	}
+}
+
+func TestDevOriginsFrom(t *testing.T) {
+	origins := []string{
+		"http://localhost:5173",
+		testDevRPOrigin,
+		"https://dev.example.com:5173",
+		"https://sub.dev.example.com",
+		"not a url",
+	}
+	assert.Equal(t, []string{testDevRPOrigin, "https://dev.example.com:5173", "https://sub.dev.example.com"}, devOriginsFrom(testDevRPID, origins))
+	assert.Empty(t, devOriginsFrom("", origins))
+	assert.Empty(t, devOriginsFrom(testDevRPID, nil))
+}
+
+// TestWebAuthnSelectionDerivesDevOriginsFromRPOrigins covers setups where the
+// dev origin is already listed in the primary RPOrigins: selection must pick
+// the dev instance for that origin using only DevRPID + RPOrigins.
+func TestWebAuthnSelectionDerivesDevOriginsFromRPOrigins(t *testing.T) {
+	server, _, _, cleanup := newPasskeyTestServer(t)
+	defer cleanup()
+	configureDevRP(t, server)
+
+	assert.Equal(t, []string{testDevRPOrigin}, devOriginsFrom(server.Configuration.DevRPID, server.Configuration.RPOrigins))
+
+	ctx := context.WithValue(context.Background(), requestOriginKey, testDevRPOrigin)
+	assert.Same(t, server.WebAuthnDev, server.webAuthnForContext(ctx))
+
+	ctx = context.WithValue(context.Background(), requestOriginKey, testRPOrigin)
+	assert.Same(t, server.WebAuthn, server.webAuthnForContext(ctx))
+}
+
+func TestWebAuthnForContextSelectsDevInstanceByOrigin(t *testing.T) {
+	server, _, _, cleanup := newPasskeyTestServer(t)
+	defer cleanup()
+	configureDevRP(t, server)
+
+	cases := []struct {
+		name    string
+		origin  string
+		wantDev bool
+	}{
+		{"dev origin", testDevRPOrigin, true},
+		{"primary origin", testRPOrigin, false},
+		{"no origin", "", false},
+		{"unknown origin", "https://evil.example.com", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			if tc.origin != "" {
+				ctx = context.WithValue(ctx, requestOriginKey, tc.origin)
+			}
+			got := server.webAuthnForContext(ctx)
+			if tc.wantDev {
+				assert.Same(t, server.WebAuthnDev, got)
+			} else {
+				assert.Same(t, server.WebAuthn, got)
+			}
+		})
+	}
+}
+
+func TestWebAuthnForContextWithoutDevInstanceUsesPrimary(t *testing.T) {
+	server, _, _, cleanup := newPasskeyTestServer(t)
+	defer cleanup()
+
+	ctx := context.WithValue(context.Background(), requestOriginKey, testDevRPOrigin)
+	assert.Same(t, server.WebAuthn, server.webAuthnForContext(ctx))
+	assert.Same(t, server.WebAuthn, server.webAuthnForSession(authenticator.WebAuthnSession{RPID: testDevRPID}))
+}
+
+func TestWebAuthnForSessionSelectsInstanceByRPID(t *testing.T) {
+	server, _, _, cleanup := newPasskeyTestServer(t)
+	defer cleanup()
+	configureDevRP(t, server)
+
+	assert.Same(t, server.WebAuthnDev, server.webAuthnForSession(authenticator.WebAuthnSession{RPID: testDevRPID}))
+	assert.Same(t, server.WebAuthn, server.webAuthnForSession(authenticator.WebAuthnSession{RPID: testRPID}))
+	assert.Same(t, server.WebAuthn, server.webAuthnForSession(authenticator.WebAuthnSession{}))
+}
+
+func TestAuthGateStashesOrigin(t *testing.T) {
+	server, _, _, cleanup := newPasskeyTestServer(t)
+	defer cleanup()
+	configureDevRP(t, server)
+
+	gate := server.NewAuthGate()
+	spec := connect.Spec{Procedure: "/raker.v1.RakerServer/BeginSignIn"}
+
+	header := http.Header{}
+	header.Set("Origin", testDevRPOrigin)
+	ctx, err := gate(context.Background(), spec, connect.Peer{}, header)
+	require.NoError(t, err)
+	assert.Equal(t, testDevRPOrigin, ctx.Value(requestOriginKey))
+	assert.Same(t, server.WebAuthnDev, server.webAuthnForContext(ctx))
+
+	ctx, err = gate(context.Background(), spec, connect.Peer{}, http.Header{})
+	require.NoError(t, err)
+	assert.Same(t, server.WebAuthn, server.webAuthnForContext(ctx))
+}
+
+func TestBeginSignInSelectsRPIDByOrigin(t *testing.T) {
+	server, _, baseURL, cleanup := newPasskeyTestServer(t)
+	defer cleanup()
+	configureDevRP(t, server)
+
+	cases := []struct {
+		name     string
+		origin   string
+		wantRPID string
+	}{
+		{"dev origin", testDevRPOrigin, testDevRPID},
+		{"primary origin", testRPOrigin, testRPID},
+		{"no origin", "", testRPID},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, body := callRPCWithOrigin(t, baseURL, "/raker.v1.RakerServer/BeginSignIn", &passkey.BeginSignInRequest{}, tc.origin)
+			require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+
+			var beginSignInRes passkey.BeginSignInResponse
+			require.NoError(t, protojson.Unmarshal(body, &beginSignInRes))
+
+			assertionOptions, err := virtualwebauthn.ParseAssertionOptions(beginSignInRes.OptionsJson)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantRPID, assertionOptions.RelyingPartyID)
+
+			session, tracked := server.WebAuthnSessionStore.Get(beginSignInRes.SessionId)
+			require.True(t, tracked, "expected the sign-in session to be tracked")
+			assert.Equal(t, tc.wantRPID, session.RPID)
+		})
+	}
+}
+
+// TestPasskeyRegistrationUnderDevRP runs a full registration ceremony against
+// the dev instance. FinishSignUp must select that instance via the session's
+// recorded RPID — the primary instance would reject the attestation because
+// its RP ID hash differs.
+func TestPasskeyRegistrationUnderDevRP(t *testing.T) {
+	server, mock, baseURL, cleanup := newPasskeyTestServer(t)
+	defer cleanup()
+	configureDevRP(t, server)
+
+	rp := virtualwebauthn.RelyingParty{Name: "Raker", ID: testDevRPID, Origin: testDevRPOrigin}
+	virtualAuthenticator := virtualwebauthn.NewAuthenticator()
+	credential := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+
+	mock.ExpectQuery("-- name: UserGetByUsername").
+		WithArgs("alice").
+		WillReturnRows(newPasskeyUserRows())
+
+	resp, body := callRPCWithOrigin(t, baseURL, "/raker.v1.RakerServer/BeginSignUp", &passkey.BeginSignUpRequest{Username: "alice"}, testDevRPOrigin)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+	var beginSignUpRes passkey.BeginSignUpResponse
+	require.NoError(t, protojson.Unmarshal(body, &beginSignUpRes))
+
+	attestationOptions, err := virtualwebauthn.ParseAttestationOptions(beginSignUpRes.OptionsJson)
+	require.NoError(t, err)
+	assert.Equal(t, testDevRPID, attestationOptions.RelyingPartyID)
+
+	userID, err := uuid.FromBytes([]byte(attestationOptions.UserID))
+	require.NoError(t, err)
+
+	session, tracked := server.WebAuthnSessionStore.Get(beginSignUpRes.SessionId)
+	require.True(t, tracked, "expected the registration session to be tracked")
+	assert.Equal(t, testDevRPID, session.RPID)
+
+	attestationResponse := virtualwebauthn.CreateAttestationResponse(rp, virtualAuthenticator, credential, *attestationOptions)
+
+	mock.ExpectBegin()
+	mock.ExpectQuery("-- name: UserAdd").
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnRows(newPasskeyUserRows(db.User{ID: userID, Username: "alice", Network: db.NetworkTypeInstagram}))
+	mock.ExpectExec("-- name: UserCreatePasskey").
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
+
+	resp, body = callRPCWithOrigin(t, baseURL, "/raker.v1.RakerServer/FinishSignUp", &passkey.FinishSignUpRequest{
+		SessionId:    beginSignUpRes.SessionId,
+		PasskeyName:  testPasskeyName,
+		ResponseJson: attestationResponse,
+	}, testDevRPOrigin)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+	assert.NoError(t, mock.ExpectationsWereMet())
 }

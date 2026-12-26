@@ -25,6 +25,8 @@ type contextKey int
 
 const authenticatedUserKey contextKey = 0
 
+const requestOriginKey contextKey = 1
+
 type Configuration struct {
 	Secret       string
 	URI          string
@@ -35,15 +37,23 @@ type Configuration struct {
 	Port         uint
 	RPID         string
 	RPOrigins    []string
+	// DevRPID optionally configures a second WebAuthn relying party (e.g. a
+	// Tailscale hostname) usable alongside the primary one. Intended for
+	// development only; empty means a single instance. The dev instance's
+	// origins are derived from RPOrigins entries on the DevRPID host.
+	DevRPID string
 }
 
 type RakerServer struct {
 	Configuration
-	DBConnection         *sql.DB
-	DBClient             *db.Queries
-	storageHandler       *storageHandler
-	Authenticator        authenticator.Authenticator
-	WebAuthn             *webauthn.WebAuthn
+	DBConnection   *sql.DB
+	DBClient       *db.Queries
+	storageHandler *storageHandler
+	Authenticator  authenticator.Authenticator
+	WebAuthn       *webauthn.WebAuthn
+	// WebAuthnDev is the optional second relying party selected by request
+	// Origin; nil unless DevRPID is configured.
+	WebAuthnDev          *webauthn.WebAuthn
 	WebAuthnSessionStore *authenticator.WebAuthnSessionStore
 	HTTPServer           http.Server
 }
@@ -70,6 +80,33 @@ func (server *RakerServer) storage() *storageHandler {
 // 	return resp.Msg, nil
 // }
 
+// newWebAuthnInstance builds one relying-party instance. go-webauthn allows
+// only a single RPID per instance, so serving a second RP ID (dev) requires
+// a second instance selected per request.
+func newWebAuthnInstance(rpid string, origins []string) (*webauthn.WebAuthn, error) {
+	return webauthn.New(&webauthn.Config{
+		RPDisplayName:         "Raker",
+		RPID:                  rpid,
+		RPOrigins:             origins,
+		AttestationPreference: protocol.PreferNoAttestation,
+		AuthenticatorSelection: protocol.AuthenticatorSelection{
+			UserVerification:   protocol.VerificationRequired,
+			ResidentKey:        protocol.ResidentKeyRequirementRequired,
+			RequireResidentKey: protocol.ResidentKeyRequired(),
+		},
+		Timeouts: webauthn.TimeoutsConfig{
+			Registration: webauthn.TimeoutConfig{
+				Timeout: 5 * time.Minute,
+				Enforce: true,
+			},
+			Login: webauthn.TimeoutConfig{
+				Timeout: 5 * time.Minute,
+				Enforce: true,
+			},
+		},
+	})
+}
+
 func NewRakerServer() (*RakerServer, error) {
 	rakerServer := RakerServer{
 		WebAuthnSessionStore: authenticator.NewSessionStore(),
@@ -91,32 +128,21 @@ func NewRakerServer() (*RakerServer, error) {
 		log.Fatal(err)
 	}
 
-	wa, err := webauthn.New(&webauthn.Config{
-		RPDisplayName:         "Raker",
-		RPID:                  rakerServer.Configuration.RPID,
-		RPOrigins:             rakerServer.Configuration.RPOrigins,
-		AttestationPreference: protocol.PreferNoAttestation,
-		AuthenticatorSelection: protocol.AuthenticatorSelection{
-			UserVerification:   protocol.VerificationRequired,
-			ResidentKey:        protocol.ResidentKeyRequirementRequired,
-			RequireResidentKey: protocol.ResidentKeyRequired(),
-		},
-		Timeouts: webauthn.TimeoutsConfig{
-			Registration: webauthn.TimeoutConfig{
-				Timeout: 5 * time.Minute,
-				Enforce: true,
-			},
-			Login: webauthn.TimeoutConfig{
-				Timeout: 5 * time.Minute,
-				Enforce: true,
-			},
-		},
-	})
+	wa, err := newWebAuthnInstance(rakerServer.Configuration.RPID, rakerServer.Configuration.RPOrigins)
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	rakerServer.WebAuthn = wa
+
+	if rakerServer.Configuration.DevRPID != "" {
+		devOrigins := devOriginsFrom(rakerServer.Configuration.DevRPID, rakerServer.Configuration.RPOrigins)
+		devWA, err := newWebAuthnInstance(rakerServer.Configuration.DevRPID, devOrigins)
+		if err != nil {
+			log.Fatal(err)
+		}
+		rakerServer.WebAuthnDev = devWA
+	}
 
 	if rakerServer.Configuration.Secret == "" && !viper.IsSet("secret") {
 		log.Fatal("A JWT secret must be set via a config file or an environment variable")
@@ -189,6 +215,7 @@ func init() {
 	viper.BindEnv("PORT")
 	viper.BindEnv("RPID")
 	viper.BindEnv("RPORIGINS")
+	viper.BindEnv("DEVRPID")
 	viper.SetConfigName(".raker")
 	viper.SetConfigType("yaml")
 	viper.AddConfigPath(".")

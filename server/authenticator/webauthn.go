@@ -16,6 +16,9 @@ type WebAuthnSession struct {
 	WebAuthnSession webauthn.SessionData
 	UserID          uuid.UUID
 	Username        string
+	// RPID identifies the relying party that began this session, so Finish*
+	// can select the same instance. Empty means the primary instance.
+	RPID string
 }
 
 type WebAuthnSessionStore struct {

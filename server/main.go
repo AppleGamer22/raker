@@ -36,6 +36,9 @@ func main() {
 		yamlRPOrigins, _ := yaml.Marshal(rakerServer.RPOrigins)
 		log.Infof("WebAuthn RPOrigins: %s", string(yamlRPOrigins))
 	}
+	if rakerServer.DevRPID != "" {
+		log.Infof("WebAuthn DevRPID: %s", rakerServer.DevRPID)
+	}
 
 	signals := make(chan os.Signal, 2)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGQUIT)
