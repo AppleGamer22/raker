@@ -14,6 +14,17 @@ const version = execSync("git describe --tags --abbrev=0").toString().trim();
 const MODEL_URL =
 	"https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/1/efficientdet_lite0.tflite";
 
+function readPublic(file: string): string {
+	return fs.readFileSync(path.resolve(import.meta.dirname, "public", file), "utf8");
+}
+
+// Dev-only branding: stamp a DEV pill so the dev PWA is visually distinct
+// from the production install on the same phone. Artwork colors are untouched.
+function devRakerSvg(source: string): string {
+	const badge = `<g><rect x="158" y="220" width="112" height="42" rx="21" fill="#e11d48"/><text x="214" y="249" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="700" letter-spacing="2" fill="#ffffff">DEV</text></g>`;
+	return source.replace("</svg>", `${badge}</svg>`);
+}
+
 export default defineConfig(({ command }) => {
 	const isProduction = command === "build";
 	return {
@@ -71,6 +82,38 @@ export default defineConfig(({ command }) => {
 					} catch (error) {
 						console.error("Failed to set up MediaPipe assets:", error);
 					}
+				},
+			},
+			{
+				name: "raker-dev-identity",
+				apply: "serve",
+				// Runs before Vite's static middleware, so it wins over public/.
+				configureServer(server) {
+					server.middlewares.use((req, res, next) => {
+						const url = req.url?.split("?")[0];
+						if (url === "/manifest.json") {
+							const manifest = JSON.parse(readPublic("manifest.json"));
+							manifest.name = "RakerDev";
+							manifest.short_name = "RakerDev";
+							manifest.icons = [{ src: "/raker-dev.svg", sizes: "any", type: "image/svg+xml" }];
+							res.setHeader("Content-Type", "application/manifest+json");
+							res.setHeader("Cache-Control", "no-store");
+							res.end(JSON.stringify(manifest, null, "\t"));
+							return;
+						}
+						if (url === "/raker-dev.svg") {
+							res.setHeader("Content-Type", "image/svg+xml");
+							res.setHeader("Cache-Control", "no-store");
+							res.end(devRakerSvg(readPublic("raker.svg")));
+							return;
+						}
+						next();
+					});
+				},
+				transformIndexHtml(html) {
+					return html
+						.replace("<title>Raker</title>", "<title>RakerDev</title>")
+						.replace('href="/raker.svg"', 'href="/raker-dev.svg"');
 				},
 			},
 		],
