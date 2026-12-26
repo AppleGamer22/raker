@@ -4,6 +4,7 @@ import { z } from "zod";
 import { scrapeVSCO } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { decodeVSCOFields } from "@/lib/share-url";
 
 const vscoSearchDefaults = {
 	owner: "",
@@ -39,8 +40,14 @@ function VSCO() {
 		},
 		mutation: scrapeVSCO,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,
-		buildMutationArgs: ({ owner, post }) => ({ owner, post, demo: isDemoMode }),
-		buildSearch: ({ owner, post }) => ({ owner, post }),
+		buildMutationArgs: ({ owner, post }) => {
+			const decoded = decodeVSCOFields({ owner, post });
+			return { owner: decoded.owner, post: decoded.post, demo: isDemoMode };
+		},
+		buildSearch: ({ owner, post }) => {
+			const decoded = decodeVSCOFields({ owner, post });
+			return { owner: decoded.owner, post: decoded.post };
+		},
 	});
 
 	return (

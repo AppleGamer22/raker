@@ -143,3 +143,8 @@ export const rotateFile = RakerServer.method.rotateFile;
  * @generated from rpc raker.v1.RakerServer.DuplicateFile
  */
 export const duplicateFile = RakerServer.method.duplicateFile;
+
+/**
+ * @generated from rpc raker.v1.RakerServer.ResolveShareURL
+ */
+export const resolveShareURL = RakerServer.method.resolveShareURL;

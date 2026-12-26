@@ -3,7 +3,8 @@ node_modules
 .DS_Store
 dist
 vdist
-public
+public/wasm/
+public/*.tflite
 dist-ssr
 *.local
 .env

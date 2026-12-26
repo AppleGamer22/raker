@@ -4,6 +4,7 @@ import { z } from "zod";
 import { scrapeHighlight } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { decodeHighlightField } from "@/lib/share-url";
 
 const highlightSearchDefaults = {
 	highlight: "",
@@ -36,8 +37,8 @@ function Highlight() {
 		},
 		mutation: scrapeHighlight,
 		autoSubmitWhen: ({ highlight }) => highlight.length > 0,
-		buildMutationArgs: ({ highlight }) => ({ post: highlight, demo: isDemoMode }),
-		buildSearch: ({ highlight }) => ({ highlight }),
+		buildMutationArgs: ({ highlight }) => ({ post: decodeHighlightField(highlight), demo: isDemoMode }),
+		buildSearch: ({ highlight }) => ({ highlight: decodeHighlightField(highlight) }),
 	});
 
 	return (

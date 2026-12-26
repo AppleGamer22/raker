@@ -54,5 +54,17 @@
 	"id": "/",
 	"display": "standalone",
 	"theme_color": "#000000",
-	"background_color": "#ffffff"
+	"background_color": "#ffffff",
+	"launch_handler": {
+		"client_mode": "navigate-existing"
+	},
+	"share_target": {
+		"action": "/share",
+		"method": "GET",
+		"params": {
+			"title": "title",
+			"text": "text",
+			"url": "url"
+		}
+	}
 }

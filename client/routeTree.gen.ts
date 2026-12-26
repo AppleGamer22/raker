@@ -14,6 +14,7 @@ import { Route as HighlightRouteImport } from './routes/highlight'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as InstagramRouteImport } from './routes/instagram'
 import { Route as MapRouteImport } from './routes/map'
+import { Route as ShareRouteImport } from './routes/share'
 import { Route as SnapchatRouteImport } from './routes/snapchat'
 import { Route as StoryRouteImport } from './routes/story'
 import { Route as ThreadsRouteImport } from './routes/threads'
@@ -43,6 +44,11 @@ const InstagramRoute = InstagramRouteImport.update({
 const MapRoute = MapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareRoute = ShareRouteImport.update({
+  id: '/share',
+  path: '/share',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SnapchatRoute = SnapchatRouteImport.update({
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof HistoryRoute
   '/instagram': typeof InstagramRoute
   '/map': typeof MapRoute
+  '/share': typeof ShareRoute
   '/snapchat': typeof SnapchatRoute
   '/story': typeof StoryRoute
   '/threads': typeof ThreadsRoute
@@ -89,6 +96,7 @@ export interface FileRoutesByTo {
   '/history': typeof HistoryRoute
   '/instagram': typeof InstagramRoute
   '/map': typeof MapRoute
+  '/share': typeof ShareRoute
   '/snapchat': typeof SnapchatRoute
   '/story': typeof StoryRoute
   '/threads': typeof ThreadsRoute
@@ -102,6 +110,7 @@ export interface FileRoutesById {
   '/history': typeof HistoryRoute
   '/instagram': typeof InstagramRoute
   '/map': typeof MapRoute
+  '/share': typeof ShareRoute
   '/snapchat': typeof SnapchatRoute
   '/story': typeof StoryRoute
   '/threads': typeof ThreadsRoute
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/instagram'
     | '/map'
+    | '/share'
     | '/snapchat'
     | '/story'
     | '/threads'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/instagram'
     | '/map'
+    | '/share'
     | '/snapchat'
     | '/story'
     | '/threads'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/instagram'
     | '/map'
+    | '/share'
     | '/snapchat'
     | '/story'
     | '/threads'
@@ -153,6 +165,7 @@ export interface RootRouteChildren {
   HistoryRoute: typeof HistoryRoute
   InstagramRoute: typeof InstagramRoute
   MapRoute: typeof MapRoute
+  ShareRoute: typeof ShareRoute
   SnapchatRoute: typeof SnapchatRoute
   StoryRoute: typeof StoryRoute
   ThreadsRoute: typeof ThreadsRoute
@@ -195,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/map'
       fullPath: '/map'
       preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share': {
+      id: '/share'
+      path: '/share'
+      fullPath: '/share'
+      preLoaderRoute: typeof ShareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/snapchat': {
@@ -241,6 +261,7 @@ const rootRouteChildren: RootRouteChildren = {
   HistoryRoute: HistoryRoute,
   InstagramRoute: InstagramRoute,
   MapRoute: MapRoute,
+  ShareRoute: ShareRoute,
   SnapchatRoute: SnapchatRoute,
   StoryRoute: StoryRoute,
   ThreadsRoute: ThreadsRoute,

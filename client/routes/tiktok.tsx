@@ -9,6 +9,7 @@ import {
 	useExtractorForm,
 } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { decodeTikTokFields } from "@/lib/share-url";
 
 const tikTokSearchDefaults = {
 	owner: "",
@@ -50,14 +51,22 @@ function TikTok() {
 		validators: {
 			onChange: tikTokSearchSchema,
 			onSubmit: tikTokSearchSchema.extend({
-				owner: z.string().min(1, "post owner is required"),
+				// the owner may be empty: short links resolve to the
+				// handle-less https://www.tiktok.com/@/video/ID form
+				owner: z.string(),
 				post: z.string().min(1, "post ID is required"),
 			}),
 		},
 		mutation: scrapeTikTok,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,
-		buildMutationArgs: ({ owner, post, incognito }) => ({ owner, post, incognito, demo: isDemoMode }),
-		buildSearch: ({ owner, post, incognito }) => ({ owner, post, incognito }),
+		buildMutationArgs: ({ owner, post, incognito }) => {
+			const decoded = decodeTikTokFields({ owner, post });
+			return { owner: decoded.owner, post: decoded.post, incognito, demo: isDemoMode };
+		},
+		buildSearch: ({ owner, post, incognito }) => {
+			const decoded = decodeTikTokFields({ owner, post });
+			return { owner: decoded.owner, post: decoded.post, incognito };
+		},
 		sprayConfig: {
 			enabled: true,
 			isSuccessResult: (result) => result.issueLog.length === 0,

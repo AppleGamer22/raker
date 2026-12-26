@@ -4,6 +4,7 @@ import { z } from "zod";
 import { scrapeStory } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { decodeStoryOwnerField } from "@/lib/share-url";
 
 const storySearchDefaults = {
 	owner: "",
@@ -37,7 +38,7 @@ function Story() {
 		},
 		mutation: scrapeStory,
 		autoSubmitWhen: ({ owner }) => owner.length > 0,
-		buildMutationArgs: ({ owner }) => ({ post: owner, demo: isDemoMode }),
+		buildMutationArgs: ({ owner }) => ({ post: decodeStoryOwnerField(owner), demo: isDemoMode }),
 		buildSearch: (_, result) => ({ owner: result.post }),
 	});
 

@@ -7,8 +7,8 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"test": "vitest run",
-		"fmt": "oxfmt",
-		"fmt:check": "oxfmt --check"
+		"fmt": "oxfmt client vite.config.ts vitest.config.ts",
+		"fmt:check": "oxfmt --check client vite.config.ts vitest.config.ts"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.10.0",

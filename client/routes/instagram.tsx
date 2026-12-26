@@ -9,6 +9,7 @@ import {
 	useExtractorForm,
 } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { decodeInstagramPostField } from "@/lib/share-url";
 
 const instagramSearchDefaults = {
 	post: "",
@@ -43,8 +44,12 @@ function Instagram() {
 		},
 		mutation: scrapeInstagram,
 		autoSubmitWhen: ({ post }) => post.length > 0,
-		buildMutationArgs: ({ post, incognito }) => ({ post, incognito, demo: isDemoMode }),
-		buildSearch: ({ post, incognito }) => ({ post, incognito }),
+		buildMutationArgs: ({ post, incognito }) => ({
+			post: decodeInstagramPostField(post),
+			incognito,
+			demo: isDemoMode,
+		}),
+		buildSearch: ({ post, incognito }) => ({ post: decodeInstagramPostField(post), incognito }),
 	});
 
 	return (

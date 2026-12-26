@@ -9,6 +9,7 @@ import {
 	useExtractorForm,
 } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { decodeThreadsFields } from "@/lib/share-url";
 
 const threadsSearchDefaults = {
 	owner: "",
@@ -46,8 +47,14 @@ function Threads() {
 		},
 		mutation: scrapeThreads,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,
-		buildMutationArgs: ({ owner, post, incognito }) => ({ owner, post, incognito, demo: isDemoMode }),
-		buildSearch: ({ owner, post, incognito }) => ({ owner, post, incognito }),
+		buildMutationArgs: ({ owner, post, incognito }) => {
+			const decoded = decodeThreadsFields({ owner, post });
+			return { owner: decoded.owner, post: decoded.post, incognito, demo: isDemoMode };
+		},
+		buildSearch: ({ owner, post, incognito }) => {
+			const decoded = decodeThreadsFields({ owner, post });
+			return { owner: decoded.owner, post: decoded.post, incognito };
+		},
 	});
 
 	return (

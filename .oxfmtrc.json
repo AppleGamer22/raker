@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/oxfmt/configuration_schema.json",
-	"ignorePatterns": [],
+	"ignorePatterns": ["client/buf/**", "client/routeTree.gen.ts"],
 	"tabWidth": 4,
 	"printWidth": 120,
 	"trailingComma": "all",

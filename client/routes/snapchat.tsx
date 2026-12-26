@@ -4,6 +4,7 @@ import { z } from "zod";
 import { scrapeSnapchat } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { decodeSnapchatFields } from "@/lib/share-url";
 
 const snapchatSearchDefaults = {
 	owner: "",
@@ -39,8 +40,14 @@ function Snapchat() {
 		},
 		mutation: scrapeSnapchat,
 		autoSubmitWhen: ({ owner, highlight }) => owner.length > 0 || highlight.length > 0,
-		buildMutationArgs: ({ owner, highlight }) => ({ owner, post: highlight, demo: isDemoMode }),
-		buildSearch: ({ owner, highlight }) => ({ owner, highlight }),
+		buildMutationArgs: ({ owner, highlight }) => {
+			const decoded = decodeSnapchatFields({ owner, highlight });
+			return { owner: decoded.owner, post: decoded.highlight, demo: isDemoMode };
+		},
+		buildSearch: ({ owner, highlight }) => {
+			const decoded = decodeSnapchatFields({ owner, highlight });
+			return { owner: decoded.owner, highlight: decoded.highlight };
+		},
 	});
 
 	return (

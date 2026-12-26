@@ -1426,6 +1426,94 @@ func (x *RotateFileRequest) GetAmount() int32 {
 	return 0
 }
 
+type ResolveShareURLRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveShareURLRequest) Reset() {
+	*x = ResolveShareURLRequest{}
+	mi := &file_raker_v1_raker_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveShareURLRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveShareURLRequest) ProtoMessage() {}
+
+func (x *ResolveShareURLRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_raker_v1_raker_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveShareURLRequest.ProtoReflect.Descriptor instead.
+func (*ResolveShareURLRequest) Descriptor() ([]byte, []int) {
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ResolveShareURLRequest) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type ResolveShareURLResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveShareURLResponse) Reset() {
+	*x = ResolveShareURLResponse{}
+	mi := &file_raker_v1_raker_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveShareURLResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveShareURLResponse) ProtoMessage() {}
+
+func (x *ResolveShareURLResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_raker_v1_raker_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveShareURLResponse.ProtoReflect.Descriptor instead.
+func (*ResolveShareURLResponse) Descriptor() ([]byte, []int) {
+	return file_raker_v1_raker_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ResolveShareURLResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 type HistoryOwnersResponse_HistoryOwner struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Owner         string                 `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
@@ -1436,7 +1524,7 @@ type HistoryOwnersResponse_HistoryOwner struct {
 
 func (x *HistoryOwnersResponse_HistoryOwner) Reset() {
 	*x = HistoryOwnersResponse_HistoryOwner{}
-	mi := &file_raker_v1_raker_proto_msgTypes[19]
+	mi := &file_raker_v1_raker_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1448,7 +1536,7 @@ func (x *HistoryOwnersResponse_HistoryOwner) String() string {
 func (*HistoryOwnersResponse_HistoryOwner) ProtoMessage() {}
 
 func (x *HistoryOwnersResponse_HistoryOwner) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[19]
+	mi := &file_raker_v1_raker_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1488,7 +1576,7 @@ type CropFileRequest_PixelCoordinate struct {
 
 func (x *CropFileRequest_PixelCoordinate) Reset() {
 	*x = CropFileRequest_PixelCoordinate{}
-	mi := &file_raker_v1_raker_proto_msgTypes[20]
+	mi := &file_raker_v1_raker_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1500,7 +1588,7 @@ func (x *CropFileRequest_PixelCoordinate) String() string {
 func (*CropFileRequest_PixelCoordinate) ProtoMessage() {}
 
 func (x *CropFileRequest_PixelCoordinate) ProtoReflect() protoreflect.Message {
-	mi := &file_raker_v1_raker_proto_msgTypes[20]
+	mi := &file_raker_v1_raker_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1682,7 +1770,11 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\x01y\x18\x02 \x01(\x05R\x01y\"h\n" +
 	"\x11RotateFileRequest\x12;\n" +
 	"\ffile_request\x18\x01 \x01(\v2\x18.raker.v1.FileSubRequestR\vfileRequest\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x05R\x06amount*d\n" +
+	"\x06amount\x18\x02 \x01(\x05R\x06amount\"*\n" +
+	"\x16ResolveShareURLRequest\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"+\n" +
+	"\x17ResolveShareURLResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url*d\n" +
 	"\bPostType\x12\r\n" +
 	"\tInstagram\x10\x00\x12\r\n" +
 	"\tHighlight\x10\x01\x12\t\n" +
@@ -1691,7 +1783,7 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\n" +
 	"\x06TikTok\x10\x04\x12\f\n" +
 	"\bSnapchat\x10\x05\x12\b\n" +
-	"\x04VSCO\x10\x062\xc3\x10\n" +
+	"\x04VSCO\x10\x062\x9b\x11\n" +
 	"\vRakerServer\x12Z\n" +
 	"\vBeginSignUp\x12$.raker.v1.passkey.BeginSignUpRequest\x1a%.raker.v1.passkey.BeginSignUpResponse\x12M\n" +
 	"\fFinishSignUp\x12%.raker.v1.passkey.FinishSignUpRequest\x1a\x16.google.protobuf.Empty\x12Z\n" +
@@ -1723,7 +1815,8 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\bCropFile\x12\x19.raker.v1.CropFileRequest\x1a\x16.google.protobuf.Empty\x12A\n" +
 	"\n" +
 	"RotateFile\x12\x1b.raker.v1.RotateFileRequest\x1a\x16.google.protobuf.Empty\x12C\n" +
-	"\rDuplicateFile\x12\x18.raker.v1.FileSubRequest\x1a\x18.raker.v1.FileSubRequestB\x94\x01\n" +
+	"\rDuplicateFile\x12\x18.raker.v1.FileSubRequest\x1a\x18.raker.v1.FileSubRequest\x12V\n" +
+	"\x0fResolveShareURL\x12 .raker.v1.ResolveShareURLRequest\x1a!.raker.v1.ResolveShareURLResponseB\x94\x01\n" +
 	"\fcom.raker.v1B\n" +
 	"RakerProtoP\x01Z7github.com/AppleGamer22/raker/server/buf/proto/raker/v1\xa2\x02\x03RXX\xaa\x02\bRaker.V1\xca\x02\bRaker\\V1\xe2\x02\x14Raker\\V1\\GPBMetadata\xea\x02\tRaker::V1b\x06proto3"
 
@@ -1740,7 +1833,7 @@ func file_raker_v1_raker_proto_rawDescGZIP() []byte {
 }
 
 var file_raker_v1_raker_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_raker_v1_raker_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_raker_v1_raker_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_raker_v1_raker_proto_goTypes = []any{
 	(PostType)(0),                              // 0: raker.v1.PostType
 	(*SignUpRequest)(nil),                      // 1: raker.v1.SignUpRequest
@@ -1762,54 +1855,56 @@ var file_raker_v1_raker_proto_goTypes = []any{
 	(*FileSubRequest)(nil),                     // 17: raker.v1.FileSubRequest
 	(*CropFileRequest)(nil),                    // 18: raker.v1.CropFileRequest
 	(*RotateFileRequest)(nil),                  // 19: raker.v1.RotateFileRequest
-	(*HistoryOwnersResponse_HistoryOwner)(nil), // 20: raker.v1.HistoryOwnersResponse.HistoryOwner
-	(*CropFileRequest_PixelCoordinate)(nil),    // 21: raker.v1.CropFileRequest.PixelCoordinate
-	(*timestamppb.Timestamp)(nil),              // 22: google.protobuf.Timestamp
-	(*latlng.LatLng)(nil),                      // 23: google.type.LatLng
-	(*passkey.BeginSignUpRequest)(nil),         // 24: raker.v1.passkey.BeginSignUpRequest
-	(*passkey.FinishSignUpRequest)(nil),        // 25: raker.v1.passkey.FinishSignUpRequest
-	(*passkey.BeginSignInRequest)(nil),         // 26: raker.v1.passkey.BeginSignInRequest
-	(*passkey.FinishSignInRequest)(nil),        // 27: raker.v1.passkey.FinishSignInRequest
-	(*passkey.Passkey)(nil),                    // 28: raker.v1.passkey.Passkey
-	(*emptypb.Empty)(nil),                      // 29: google.protobuf.Empty
-	(*passkey.BeginSignUpResponse)(nil),        // 30: raker.v1.passkey.BeginSignUpResponse
-	(*passkey.BeginSignInResponse)(nil),        // 31: raker.v1.passkey.BeginSignInResponse
-	(*passkey.PasskeysSettingsDisplay)(nil),    // 32: raker.v1.passkey.PasskeysSettingsDisplay
+	(*ResolveShareURLRequest)(nil),             // 20: raker.v1.ResolveShareURLRequest
+	(*ResolveShareURLResponse)(nil),            // 21: raker.v1.ResolveShareURLResponse
+	(*HistoryOwnersResponse_HistoryOwner)(nil), // 22: raker.v1.HistoryOwnersResponse.HistoryOwner
+	(*CropFileRequest_PixelCoordinate)(nil),    // 23: raker.v1.CropFileRequest.PixelCoordinate
+	(*timestamppb.Timestamp)(nil),              // 24: google.protobuf.Timestamp
+	(*latlng.LatLng)(nil),                      // 25: google.type.LatLng
+	(*passkey.BeginSignUpRequest)(nil),         // 26: raker.v1.passkey.BeginSignUpRequest
+	(*passkey.FinishSignUpRequest)(nil),        // 27: raker.v1.passkey.FinishSignUpRequest
+	(*passkey.BeginSignInRequest)(nil),         // 28: raker.v1.passkey.BeginSignInRequest
+	(*passkey.FinishSignInRequest)(nil),        // 29: raker.v1.passkey.FinishSignInRequest
+	(*passkey.Passkey)(nil),                    // 30: raker.v1.passkey.Passkey
+	(*emptypb.Empty)(nil),                      // 31: google.protobuf.Empty
+	(*passkey.BeginSignUpResponse)(nil),        // 32: raker.v1.passkey.BeginSignUpResponse
+	(*passkey.BeginSignInResponse)(nil),        // 33: raker.v1.passkey.BeginSignInResponse
+	(*passkey.PasskeysSettingsDisplay)(nil),    // 34: raker.v1.passkey.PasskeysSettingsDisplay
 }
 var file_raker_v1_raker_proto_depIdxs = []int32{
 	0,  // 0: raker.v1.ScrapeResponse.post_type:type_name -> raker.v1.PostType
-	22, // 1: raker.v1.ScrapeResponse.post_date:type_name -> google.protobuf.Timestamp
-	23, // 2: raker.v1.ScrapeResponse.coordinates:type_name -> google.type.LatLng
+	24, // 1: raker.v1.ScrapeResponse.post_date:type_name -> google.protobuf.Timestamp
+	25, // 2: raker.v1.ScrapeResponse.coordinates:type_name -> google.type.LatLng
 	0,  // 3: raker.v1.RemoveFilesRequest.type:type_name -> raker.v1.PostType
 	0,  // 4: raker.v1.UpdateCategoriesRequest.type:type_name -> raker.v1.PostType
 	0,  // 5: raker.v1.RenamePostOwnerRequest.type:type_name -> raker.v1.PostType
 	0,  // 6: raker.v1.GetHistoryRequest.type:type_name -> raker.v1.PostType
 	0,  // 7: raker.v1.HistoryOwnersRequest.types:type_name -> raker.v1.PostType
-	22, // 8: raker.v1.HistoryOwnersRequest.from_date:type_name -> google.protobuf.Timestamp
-	22, // 9: raker.v1.HistoryOwnersRequest.to_date:type_name -> google.protobuf.Timestamp
+	24, // 8: raker.v1.HistoryOwnersRequest.from_date:type_name -> google.protobuf.Timestamp
+	24, // 9: raker.v1.HistoryOwnersRequest.to_date:type_name -> google.protobuf.Timestamp
 	0,  // 10: raker.v1.HistoryRequest.types:type_name -> raker.v1.PostType
-	22, // 11: raker.v1.HistoryRequest.from_date:type_name -> google.protobuf.Timestamp
-	22, // 12: raker.v1.HistoryRequest.to_date:type_name -> google.protobuf.Timestamp
+	24, // 11: raker.v1.HistoryRequest.from_date:type_name -> google.protobuf.Timestamp
+	24, // 12: raker.v1.HistoryRequest.to_date:type_name -> google.protobuf.Timestamp
 	8,  // 13: raker.v1.HistoryResponse.histories:type_name -> raker.v1.ScrapeResponse
-	20, // 14: raker.v1.HistoryOwnersResponse.owners:type_name -> raker.v1.HistoryOwnersResponse.HistoryOwner
+	22, // 14: raker.v1.HistoryOwnersResponse.owners:type_name -> raker.v1.HistoryOwnersResponse.HistoryOwner
 	0,  // 15: raker.v1.FileSubRequest.post_type:type_name -> raker.v1.PostType
 	17, // 16: raker.v1.CropFileRequest.file_request:type_name -> raker.v1.FileSubRequest
-	21, // 17: raker.v1.CropFileRequest.corner1:type_name -> raker.v1.CropFileRequest.PixelCoordinate
-	21, // 18: raker.v1.CropFileRequest.corner2:type_name -> raker.v1.CropFileRequest.PixelCoordinate
+	23, // 17: raker.v1.CropFileRequest.corner1:type_name -> raker.v1.CropFileRequest.PixelCoordinate
+	23, // 18: raker.v1.CropFileRequest.corner2:type_name -> raker.v1.CropFileRequest.PixelCoordinate
 	17, // 19: raker.v1.RotateFileRequest.file_request:type_name -> raker.v1.FileSubRequest
 	0,  // 20: raker.v1.HistoryOwnersResponse.HistoryOwner.type:type_name -> raker.v1.PostType
-	24, // 21: raker.v1.RakerServer.BeginSignUp:input_type -> raker.v1.passkey.BeginSignUpRequest
-	25, // 22: raker.v1.RakerServer.FinishSignUp:input_type -> raker.v1.passkey.FinishSignUpRequest
-	26, // 23: raker.v1.RakerServer.BeginSignIn:input_type -> raker.v1.passkey.BeginSignInRequest
-	27, // 24: raker.v1.RakerServer.FinishSignIn:input_type -> raker.v1.passkey.FinishSignInRequest
-	28, // 25: raker.v1.RakerServer.RenamePasskey:input_type -> raker.v1.passkey.Passkey
-	28, // 26: raker.v1.RakerServer.DeletePasskey:input_type -> raker.v1.passkey.Passkey
-	29, // 27: raker.v1.RakerServer.GetPasskeysList:input_type -> google.protobuf.Empty
+	26, // 21: raker.v1.RakerServer.BeginSignUp:input_type -> raker.v1.passkey.BeginSignUpRequest
+	27, // 22: raker.v1.RakerServer.FinishSignUp:input_type -> raker.v1.passkey.FinishSignUpRequest
+	28, // 23: raker.v1.RakerServer.BeginSignIn:input_type -> raker.v1.passkey.BeginSignInRequest
+	29, // 24: raker.v1.RakerServer.FinishSignIn:input_type -> raker.v1.passkey.FinishSignInRequest
+	30, // 25: raker.v1.RakerServer.RenamePasskey:input_type -> raker.v1.passkey.Passkey
+	30, // 26: raker.v1.RakerServer.DeletePasskey:input_type -> raker.v1.passkey.Passkey
+	31, // 27: raker.v1.RakerServer.GetPasskeysList:input_type -> google.protobuf.Empty
 	1,  // 28: raker.v1.RakerServer.SignUpInstagram:input_type -> raker.v1.SignUpRequest
 	2,  // 29: raker.v1.RakerServer.SignInInstagram:input_type -> raker.v1.SignInRequest
 	5,  // 30: raker.v1.RakerServer.EditUserCredentials:input_type -> raker.v1.EditUserCredentialsRequest
 	4,  // 31: raker.v1.RakerServer.EditCategory:input_type -> raker.v1.EditCategoryRequest
-	29, // 32: raker.v1.RakerServer.GetUserCategories:input_type -> google.protobuf.Empty
+	31, // 32: raker.v1.RakerServer.GetUserCategories:input_type -> google.protobuf.Empty
 	6,  // 33: raker.v1.RakerServer.ScrapeInstagram:input_type -> raker.v1.UnaryScrapeRequest
 	6,  // 34: raker.v1.RakerServer.ScrapeHighlight:input_type -> raker.v1.UnaryScrapeRequest
 	6,  // 35: raker.v1.RakerServer.ScrapeStory:input_type -> raker.v1.UnaryScrapeRequest
@@ -1826,36 +1921,38 @@ var file_raker_v1_raker_proto_depIdxs = []int32{
 	18, // 46: raker.v1.RakerServer.CropFile:input_type -> raker.v1.CropFileRequest
 	19, // 47: raker.v1.RakerServer.RotateFile:input_type -> raker.v1.RotateFileRequest
 	17, // 48: raker.v1.RakerServer.DuplicateFile:input_type -> raker.v1.FileSubRequest
-	30, // 49: raker.v1.RakerServer.BeginSignUp:output_type -> raker.v1.passkey.BeginSignUpResponse
-	29, // 50: raker.v1.RakerServer.FinishSignUp:output_type -> google.protobuf.Empty
-	31, // 51: raker.v1.RakerServer.BeginSignIn:output_type -> raker.v1.passkey.BeginSignInResponse
-	29, // 52: raker.v1.RakerServer.FinishSignIn:output_type -> google.protobuf.Empty
-	29, // 53: raker.v1.RakerServer.RenamePasskey:output_type -> google.protobuf.Empty
-	29, // 54: raker.v1.RakerServer.DeletePasskey:output_type -> google.protobuf.Empty
-	32, // 55: raker.v1.RakerServer.GetPasskeysList:output_type -> raker.v1.passkey.PasskeysSettingsDisplay
-	29, // 56: raker.v1.RakerServer.SignUpInstagram:output_type -> google.protobuf.Empty
-	29, // 57: raker.v1.RakerServer.SignInInstagram:output_type -> google.protobuf.Empty
-	29, // 58: raker.v1.RakerServer.EditUserCredentials:output_type -> google.protobuf.Empty
-	29, // 59: raker.v1.RakerServer.EditCategory:output_type -> google.protobuf.Empty
-	3,  // 60: raker.v1.RakerServer.GetUserCategories:output_type -> raker.v1.UserCategoriesResponse
-	8,  // 61: raker.v1.RakerServer.ScrapeInstagram:output_type -> raker.v1.ScrapeResponse
-	8,  // 62: raker.v1.RakerServer.ScrapeHighlight:output_type -> raker.v1.ScrapeResponse
-	8,  // 63: raker.v1.RakerServer.ScrapeStory:output_type -> raker.v1.ScrapeResponse
-	8,  // 64: raker.v1.RakerServer.ScrapeTikTok:output_type -> raker.v1.ScrapeResponse
-	8,  // 65: raker.v1.RakerServer.ScrapeSnapchat:output_type -> raker.v1.ScrapeResponse
-	8,  // 66: raker.v1.RakerServer.ScrapeThreads:output_type -> raker.v1.ScrapeResponse
-	8,  // 67: raker.v1.RakerServer.ScrapeVSCO:output_type -> raker.v1.ScrapeResponse
-	8,  // 68: raker.v1.RakerServer.RemoveFiles:output_type -> raker.v1.ScrapeResponse
-	29, // 69: raker.v1.RakerServer.UpdateCategories:output_type -> google.protobuf.Empty
-	29, // 70: raker.v1.RakerServer.RenamePostOwner:output_type -> google.protobuf.Empty
-	8,  // 71: raker.v1.RakerServer.GetHistory:output_type -> raker.v1.ScrapeResponse
-	15, // 72: raker.v1.RakerServer.SearchHistory:output_type -> raker.v1.HistoryResponse
-	16, // 73: raker.v1.RakerServer.SearchHistoryOwners:output_type -> raker.v1.HistoryOwnersResponse
-	29, // 74: raker.v1.RakerServer.CropFile:output_type -> google.protobuf.Empty
-	29, // 75: raker.v1.RakerServer.RotateFile:output_type -> google.protobuf.Empty
-	17, // 76: raker.v1.RakerServer.DuplicateFile:output_type -> raker.v1.FileSubRequest
-	49, // [49:77] is the sub-list for method output_type
-	21, // [21:49] is the sub-list for method input_type
+	20, // 49: raker.v1.RakerServer.ResolveShareURL:input_type -> raker.v1.ResolveShareURLRequest
+	32, // 50: raker.v1.RakerServer.BeginSignUp:output_type -> raker.v1.passkey.BeginSignUpResponse
+	31, // 51: raker.v1.RakerServer.FinishSignUp:output_type -> google.protobuf.Empty
+	33, // 52: raker.v1.RakerServer.BeginSignIn:output_type -> raker.v1.passkey.BeginSignInResponse
+	31, // 53: raker.v1.RakerServer.FinishSignIn:output_type -> google.protobuf.Empty
+	31, // 54: raker.v1.RakerServer.RenamePasskey:output_type -> google.protobuf.Empty
+	31, // 55: raker.v1.RakerServer.DeletePasskey:output_type -> google.protobuf.Empty
+	34, // 56: raker.v1.RakerServer.GetPasskeysList:output_type -> raker.v1.passkey.PasskeysSettingsDisplay
+	31, // 57: raker.v1.RakerServer.SignUpInstagram:output_type -> google.protobuf.Empty
+	31, // 58: raker.v1.RakerServer.SignInInstagram:output_type -> google.protobuf.Empty
+	31, // 59: raker.v1.RakerServer.EditUserCredentials:output_type -> google.protobuf.Empty
+	31, // 60: raker.v1.RakerServer.EditCategory:output_type -> google.protobuf.Empty
+	3,  // 61: raker.v1.RakerServer.GetUserCategories:output_type -> raker.v1.UserCategoriesResponse
+	8,  // 62: raker.v1.RakerServer.ScrapeInstagram:output_type -> raker.v1.ScrapeResponse
+	8,  // 63: raker.v1.RakerServer.ScrapeHighlight:output_type -> raker.v1.ScrapeResponse
+	8,  // 64: raker.v1.RakerServer.ScrapeStory:output_type -> raker.v1.ScrapeResponse
+	8,  // 65: raker.v1.RakerServer.ScrapeTikTok:output_type -> raker.v1.ScrapeResponse
+	8,  // 66: raker.v1.RakerServer.ScrapeSnapchat:output_type -> raker.v1.ScrapeResponse
+	8,  // 67: raker.v1.RakerServer.ScrapeThreads:output_type -> raker.v1.ScrapeResponse
+	8,  // 68: raker.v1.RakerServer.ScrapeVSCO:output_type -> raker.v1.ScrapeResponse
+	8,  // 69: raker.v1.RakerServer.RemoveFiles:output_type -> raker.v1.ScrapeResponse
+	31, // 70: raker.v1.RakerServer.UpdateCategories:output_type -> google.protobuf.Empty
+	31, // 71: raker.v1.RakerServer.RenamePostOwner:output_type -> google.protobuf.Empty
+	8,  // 72: raker.v1.RakerServer.GetHistory:output_type -> raker.v1.ScrapeResponse
+	15, // 73: raker.v1.RakerServer.SearchHistory:output_type -> raker.v1.HistoryResponse
+	16, // 74: raker.v1.RakerServer.SearchHistoryOwners:output_type -> raker.v1.HistoryOwnersResponse
+	31, // 75: raker.v1.RakerServer.CropFile:output_type -> google.protobuf.Empty
+	31, // 76: raker.v1.RakerServer.RotateFile:output_type -> google.protobuf.Empty
+	17, // 77: raker.v1.RakerServer.DuplicateFile:output_type -> raker.v1.FileSubRequest
+	21, // 78: raker.v1.RakerServer.ResolveShareURL:output_type -> raker.v1.ResolveShareURLResponse
+	50, // [50:79] is the sub-list for method output_type
+	21, // [21:50] is the sub-list for method input_type
 	21, // [21:21] is the sub-list for extension type_name
 	21, // [21:21] is the sub-list for extension extendee
 	0,  // [0:21] is the sub-list for field type_name
@@ -1880,7 +1977,7 @@ func file_raker_v1_raker_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_raker_v1_raker_proto_rawDesc), len(file_raker_v1_raker_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

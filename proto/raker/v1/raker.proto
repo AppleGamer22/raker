@@ -172,6 +172,14 @@ message RotateFileRequest {
   int32 amount = 2;
 }
 
+message ResolveShareURLRequest {
+  string url = 1;
+}
+
+message ResolveShareURLResponse {
+  string url = 1;
+}
+
 service RakerServer {
   rpc BeginSignUp(raker.v1.passkey.BeginSignUpRequest) returns (raker.v1.passkey.BeginSignUpResponse);
   rpc FinishSignUp(raker.v1.passkey.FinishSignUpRequest) returns (google.protobuf.Empty);
@@ -210,4 +218,6 @@ service RakerServer {
   rpc CropFile(CropFileRequest) returns (google.protobuf.Empty);
   rpc RotateFile(RotateFileRequest) returns (google.protobuf.Empty);
   rpc DuplicateFile(FileSubRequest) returns (FileSubRequest);
+
+  rpc ResolveShareURL(ResolveShareURLRequest) returns (ResolveShareURLResponse);
 }

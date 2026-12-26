@@ -111,6 +111,9 @@ const (
 	// RakerServerDuplicateFileProcedure is the fully-qualified name of the RakerServer's DuplicateFile
 	// RPC.
 	RakerServerDuplicateFileProcedure = "/raker.v1.RakerServer/DuplicateFile"
+	// RakerServerResolveShareURLProcedure is the fully-qualified name of the RakerServer's
+	// ResolveShareURL RPC.
+	RakerServerResolveShareURLProcedure = "/raker.v1.RakerServer/ResolveShareURL"
 )
 
 // RakerServerClient is a client for the raker.v1.RakerServer service.
@@ -143,6 +146,7 @@ type RakerServerClient interface {
 	CropFile(context.Context, *v1.CropFileRequest) (*emptypb.Empty, error)
 	RotateFile(context.Context, *v1.RotateFileRequest) (*emptypb.Empty, error)
 	DuplicateFile(context.Context, *v1.FileSubRequest) (*v1.FileSubRequest, error)
+	ResolveShareURL(context.Context, *v1.ResolveShareURLRequest) (*v1.ResolveShareURLResponse, error)
 }
 
 // NewRakerServerClient constructs a client for the raker.v1.RakerServer service. By default, it
@@ -324,6 +328,12 @@ func NewRakerServerClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(rakerServerMethods.ByName("DuplicateFile")),
 			connect.WithClientOptions(opts...),
 		),
+		resolveShareURL: connect.NewClient[v1.ResolveShareURLRequest, v1.ResolveShareURLResponse](
+			httpClient,
+			baseURL+RakerServerResolveShareURLProcedure,
+			connect.WithSchema(rakerServerMethods.ByName("ResolveShareURL")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -357,6 +367,7 @@ type rakerServerClient struct {
 	cropFile            *connect.Client[v1.CropFileRequest, emptypb.Empty]
 	rotateFile          *connect.Client[v1.RotateFileRequest, emptypb.Empty]
 	duplicateFile       *connect.Client[v1.FileSubRequest, v1.FileSubRequest]
+	resolveShareURL     *connect.Client[v1.ResolveShareURLRequest, v1.ResolveShareURLResponse]
 }
 
 // BeginSignUp calls raker.v1.RakerServer.BeginSignUp.
@@ -611,6 +622,15 @@ func (c *rakerServerClient) DuplicateFile(ctx context.Context, req *v1.FileSubRe
 	return nil, err
 }
 
+// ResolveShareURL calls raker.v1.RakerServer.ResolveShareURL.
+func (c *rakerServerClient) ResolveShareURL(ctx context.Context, req *v1.ResolveShareURLRequest) (*v1.ResolveShareURLResponse, error) {
+	response, err := c.resolveShareURL.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // RakerServerHandler is an implementation of the raker.v1.RakerServer service.
 type RakerServerHandler interface {
 	BeginSignUp(context.Context, *passkey.BeginSignUpRequest) (*passkey.BeginSignUpResponse, error)
@@ -641,6 +661,7 @@ type RakerServerHandler interface {
 	CropFile(context.Context, *v1.CropFileRequest) (*emptypb.Empty, error)
 	RotateFile(context.Context, *v1.RotateFileRequest) (*emptypb.Empty, error)
 	DuplicateFile(context.Context, *v1.FileSubRequest) (*v1.FileSubRequest, error)
+	ResolveShareURL(context.Context, *v1.ResolveShareURLRequest) (*v1.ResolveShareURLResponse, error)
 }
 
 // NewRakerServerHandler builds an HTTP handler from the service implementation. It returns the path
@@ -818,6 +839,12 @@ func NewRakerServerHandler(svc RakerServerHandler, opts ...connect.HandlerOption
 		connect.WithSchema(rakerServerMethods.ByName("DuplicateFile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	rakerServerResolveShareURLHandler := connect.NewUnaryHandlerSimple(
+		RakerServerResolveShareURLProcedure,
+		svc.ResolveShareURL,
+		connect.WithSchema(rakerServerMethods.ByName("ResolveShareURL")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/raker.v1.RakerServer/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RakerServerBeginSignUpProcedure:
@@ -876,6 +903,8 @@ func NewRakerServerHandler(svc RakerServerHandler, opts ...connect.HandlerOption
 			rakerServerRotateFileHandler.ServeHTTP(w, r)
 		case RakerServerDuplicateFileProcedure:
 			rakerServerDuplicateFileHandler.ServeHTTP(w, r)
+		case RakerServerResolveShareURLProcedure:
+			rakerServerResolveShareURLHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -995,4 +1024,8 @@ func (UnimplementedRakerServerHandler) RotateFile(context.Context, *v1.RotateFil
 
 func (UnimplementedRakerServerHandler) DuplicateFile(context.Context, *v1.FileSubRequest) (*v1.FileSubRequest, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raker.v1.RakerServer.DuplicateFile is not implemented"))
+}
+
+func (UnimplementedRakerServerHandler) ResolveShareURL(context.Context, *v1.ResolveShareURLRequest) (*v1.ResolveShareURLResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raker.v1.RakerServer.ResolveShareURL is not implemented"))
 }
