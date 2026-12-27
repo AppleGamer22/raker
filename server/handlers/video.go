@@ -120,10 +120,6 @@ func cutOutArgs(mediaPath, fileName string, duration, start, end float64) ([]str
 		end = duration
 	}
 
-	if start <= secondsErrorTolerance && end >= duration-secondsErrorTolerance {
-		return nil, fmt.Errorf("video section [%ss, %ss] covers the entire video %s", formatSeconds(start), formatSeconds(end), fileName)
-	}
-
 	// Sections touching either end leave a single continuous segment, so the plain trim suffices.
 	switch {
 	case start <= secondsErrorTolerance:
@@ -186,6 +182,8 @@ func cutOutArgs(mediaPath, fileName string, duration, start, end float64) ([]str
 
 // cutVideo rewrites the video at fileName in place, either keeping only the [start, end] section (trim) or
 // removing it while keeping the rest (cut out). All times are in seconds from the beginning of the video.
+// Sections that cover the entire video are rejected: cutting them out would leave an empty video, and
+// trimming them would pointlessly re-encode an unchanged video.
 func (handler *storageHandler) cutVideo(user db.User, media db.PostType, owner, fileName string, cutOut bool, start, end float64) error {
 	if !videoFileTypeRegexp.MatchString(fileName) {
 		return fmt.Errorf("unsupported video file type: %s", fileName)
@@ -206,6 +204,10 @@ func (handler *storageHandler) cutVideo(user db.User, media db.PostType, owner, 
 	duration, err := probeVideoDuration(mediaPath)
 	if err != nil {
 		return err
+	}
+
+	if start <= secondsErrorTolerance && end >= duration-secondsErrorTolerance {
+		return fmt.Errorf("video section [%ss, %ss] covers the entire video %s", formatSeconds(start), formatSeconds(end), fileName)
 	}
 
 	var args []string

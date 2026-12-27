@@ -120,6 +120,21 @@ func TestStorageHandler_TrimVideo(t *testing.T) {
 		assert.InDelta(t, 5, probeSeconds(t, fullPath), 0.3)
 	})
 
+	t.Run("TrimmingEntireVideoError", func(t *testing.T) {
+		root := t.TempDir()
+		handler := newStorageHandlerForTest(t, root, false)
+		fullPath := newTestVideo(t, root, "alice", postType, "own", "clip.mp4", testVideoSeconds, true)
+		original, err := os.ReadFile(fullPath)
+		assert.NoError(t, err)
+
+		// An end beyond the duration is clamped to EOF by ffmpeg, so it covers the entire video too.
+		for _, end := range []float64{testVideoSeconds, 100} {
+			err := handler.TrimVideo(user, postType, "own", "clip.mp4", 0, end)
+			assert.ErrorContains(t, err, "covers the entire video", end)
+		}
+		assert.Equal(t, original, readStorageFile(t, root, "alice", postType, "own", "clip.mp4"))
+	})
+
 	t.Run("StartAtOrAfterDurationError", func(t *testing.T) {
 		root := t.TempDir()
 		handler := newStorageHandlerForTest(t, root, false)
@@ -219,6 +234,18 @@ func TestStorageHandler_CutOutVideo(t *testing.T) {
 		assert.NoError(t, err)
 
 		err = handler.CutOutVideo(user, postType, "own", "clip.mp4", 0, float64(testVideoSeconds))
+		assert.ErrorContains(t, err, "covers the entire video")
+		assert.Equal(t, original, readStorageFile(t, root, "alice", postType, "own", "clip.mp4"))
+	})
+
+	t.Run("CuttingOutEntireVideoWithEndBeyondDurationError", func(t *testing.T) {
+		root := t.TempDir()
+		handler := newStorageHandlerForTest(t, root, false)
+		fullPath := newTestVideo(t, root, "alice", postType, "own", "clip.mp4", testVideoSeconds, true)
+		original, err := os.ReadFile(fullPath)
+		assert.NoError(t, err)
+
+		err = handler.CutOutVideo(user, postType, "own", "clip.mp4", 0, 100)
 		assert.ErrorContains(t, err, "covers the entire video")
 		assert.Equal(t, original, readStorageFile(t, root, "alice", postType, "own", "clip.mp4"))
 	})
