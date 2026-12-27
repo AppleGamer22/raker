@@ -11,9 +11,14 @@ const snapchatSearchDefaults = {
 	highlight: "",
 };
 
-const snapchatSearchSchema = z.object({
+export const snapchatSearchSchema = z.object({
 	owner: z.string().catch(snapchatSearchDefaults.owner),
 	highlight: z.string().catch(snapchatSearchDefaults.highlight),
+});
+
+export const snapchatSubmitSchema = snapchatSearchSchema.extend({
+	owner: z.string().min(1, "post owner is required"),
+	highlight: z.string(),
 });
 
 export const Route = createFileRoute("/snapchat")({
@@ -33,10 +38,7 @@ function Snapchat() {
 		search: { owner, highlight },
 		validators: {
 			onChange: snapchatSearchSchema,
-			onSubmit: snapchatSearchSchema.extend({
-				owner: z.string().min(1, "post owner is required"),
-				highlight: z.string(),
-			}),
+			onSubmit: snapchatSubmitSchema,
 		},
 		mutation: scrapeSnapchat,
 		autoSubmitWhen: ({ owner, highlight }) => owner.length > 0 || highlight.length > 0,

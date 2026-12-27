@@ -22,7 +22,7 @@ const shareSearchDefaults = {
 	url: "",
 };
 
-const shareSearchSchema = z.object({
+export const shareSearchSchema = z.object({
 	title: z.string().catch(shareSearchDefaults.title),
 	text: z.string().catch(shareSearchDefaults.text),
 	url: z.string().catch(shareSearchDefaults.url),

@@ -17,10 +17,17 @@ const tikTokSearchDefaults = {
 	incognito: false,
 };
 
-const tikTokSearchSchema = z.object({
+export const tikTokSearchSchema = z.object({
 	owner: z.string().catch(tikTokSearchDefaults.owner),
 	post: z.string().catch(tikTokSearchDefaults.post),
 	incognito: z.boolean().catch(tikTokSearchDefaults.incognito),
+});
+
+export const tikTokSubmitSchema = tikTokSearchSchema.extend({
+	// the owner may be empty: short links resolve to the
+	// handle-less https://www.tiktok.com/@/video/ID form
+	owner: z.string(),
+	post: z.string().min(1, "post ID is required"),
 });
 
 export const Route = createFileRoute("/tiktok")({
@@ -50,12 +57,7 @@ function TikTok() {
 		search: { owner, post, incognito },
 		validators: {
 			onChange: tikTokSearchSchema,
-			onSubmit: tikTokSearchSchema.extend({
-				// the owner may be empty: short links resolve to the
-				// handle-less https://www.tiktok.com/@/video/ID form
-				owner: z.string(),
-				post: z.string().min(1, "post ID is required"),
-			}),
+			onSubmit: tikTokSubmitSchema,
 		},
 		mutation: scrapeTikTok,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,
