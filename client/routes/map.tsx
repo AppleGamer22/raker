@@ -5,6 +5,7 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerURL from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useMemo, useState, useCallback, useRef, useId, createElement, type ComponentProps } from "react";
+import type { DateRange } from "react-day-picker";
 import Map, {
 	Source,
 	Layer,
@@ -14,7 +15,6 @@ import Map, {
 	NavigationControl,
 	AttributionControl,
 } from "react-map-gl/maplibre";
-import z from "zod";
 
 maplibregl.setWorkerUrl(new URL(workerURL, document.baseURI).href);
 
@@ -29,9 +29,12 @@ import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/hooks/theme-provider";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUser } from "@/hooks/user-provider";
+import { mapSearchSchema } from "@/lib/schemas";
 import { inPWA, primaryColor } from "@/lib/utils";
 
 import { applyPostOwnerRenameToHistories, historySearchDefaults, HistorySearchForm } from "./history";
+
+export { mapSearchSchema };
 
 // Esri World Imagery satellite tiles (XYZ, note the {z}/{y}/{x} order in the
 // template) with the matching reference layer for place/boundary labels on
@@ -43,23 +46,6 @@ const satelliteTiles = [
 const satelliteLabelsTiles = [
 	"https://services.arcgisonline.com/arcgis/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
 ];
-
-export const mapSearchSchema = z.object({
-	types: z.array(z.enum(PostType)).catch(historySearchDefaults.types),
-	exclusive: z.boolean().catch(historySearchDefaults.exclusive),
-	categories: z.array(z.string()).catch(historySearchDefaults.categories),
-	page: z.coerce.bigint().min(1n).catch(historySearchDefaults.page),
-	from: z.coerce.date().optional().catch(undefined),
-	to: z.coerce.date().max(new Date()).optional().catch(undefined),
-	owners: z
-		.array(
-			z.object({
-				owner: z.string(),
-				type: z.union([z.enum(PostType), z.literal(-1)]),
-			}),
-		)
-		.catch(historySearchDefaults.owners),
-});
 
 export const Route = createFileRoute("/map")({
 	component: MapSearch,
@@ -375,14 +361,15 @@ function MapSearch() {
 				onSearchSubmit={async ({ categories, exclusive, ownersSearchValue, types, page, dates }) => {
 					// A new search replaces the results the selection was built from.
 					closeDetails();
+					const searchDates: DateRange = dates;
 					await navigate({
 						search: {
 							types,
 							exclusive,
 							categories,
 							page,
-							from: dates.from,
-							to: dates.to,
+							from: searchDates.from,
+							to: searchDates.to,
 							owners: ownersSearchValue,
 						},
 						replace: true,

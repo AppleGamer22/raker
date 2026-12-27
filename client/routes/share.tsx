@@ -1,7 +1,6 @@
 import { useMutation } from "@connectrpc/connect-query";
 import { Link, createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { z } from "zod";
 
 import { resolveShareURL } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { Button } from "@/components/ui/button";
@@ -14,6 +13,9 @@ import { ThreadsIcon } from "@/components/ui/svgs/threads";
 import { TikTokIcon } from "@/components/ui/svgs/tiktok";
 import { VSCOIcon } from "@/components/ui/svgs/vsco";
 import { useUser } from "@/hooks/user-provider";
+import { shareSearchSchema } from "@/lib/schemas";
+
+export { shareSearchSchema };
 import { extractSharedURL, isSupportedShareHost, parseShareURL } from "@/lib/share-url";
 
 const shareSearchDefaults = {
@@ -21,12 +23,6 @@ const shareSearchDefaults = {
 	text: "",
 	url: "",
 };
-
-export const shareSearchSchema = z.object({
-	title: z.string().catch(shareSearchDefaults.title),
-	text: z.string().catch(shareSearchDefaults.text),
-	url: z.string().catch(shareSearchDefaults.url),
-});
 
 export const Route = createFileRoute("/share")({
 	component: Share,

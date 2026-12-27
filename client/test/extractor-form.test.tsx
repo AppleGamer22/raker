@@ -4,8 +4,11 @@ import { TransportProvider } from "@connectrpc/connect-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UseNavigateResult } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
+import { type } from "arktype";
+
+import "@/lib/arktype";
+
 import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 
 import { scrapeStory } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import {
@@ -37,7 +40,7 @@ function makeScrapeResponse(post: string): ScrapeResponse {
 	} as MessageInitShape<typeof ScrapeResponseSchema>);
 }
 
-const searchSchema = z.object({ owner: z.string() });
+const searchSchema = type({ owner: "string" });
 
 function StoryHarness({
 	navigate,
@@ -51,7 +54,7 @@ function StoryHarness({
 		search: { owner: OWNER_URL },
 		validators: {
 			onChange: searchSchema,
-			onSubmit: searchSchema.extend({ owner: z.string().min(1, "story owner is required") }),
+			onSubmit: searchSchema.merge({ owner: type.string.atLeastLength(1, "story owner is required") }),
 		},
 		mutation: scrapeStory,
 		autoSubmitWhen: ({ owner }) => owner.length > 0,

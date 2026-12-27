@@ -44,8 +44,8 @@ type ExtractorFormConfig<
 	navigate: UseNavigateResult<TFrom>;
 	search: TSearch;
 	validators: {
-		onChange: StandardSchemaV1<TSearch, unknown>;
-		onSubmit: StandardSchemaV1<TSearch, unknown>;
+		onChange: StandardSchemaV1<unknown, TSearch>;
+		onSubmit: StandardSchemaV1<unknown, TSearch>;
 	};
 	mutation: TMutation;
 	autoSubmitWhen: (search: TSearch) => boolean;
@@ -76,7 +76,12 @@ export function useExtractorForm<
 
 	const form = useForm({
 		defaultValues: search,
-		validators,
+		// validators accept unknown input (ArkType .catch fallbacks widen it);
+		// TanStack Form only ever calls ~standard.validate with the form values.
+		validators: validators as {
+			onChange: StandardSchemaV1<TSearch, unknown>;
+			onSubmit: StandardSchemaV1<TSearch, unknown>;
+		},
 		onSubmit: async ({ value }) => {
 			if (sprayModeEnabled && sprayConfig?.enabled) {
 				// Spray mode: loop until success or max times reached
@@ -91,7 +96,7 @@ export function useExtractorForm<
 						if (isSuccess(currentResult)) {
 							const nextSearch = buildSearch(value, currentResult);
 							setResult(currentResult);
-							for (const [key,		 searchValue] of Object.entries(nextSearch)) {
+							for (const [key, searchValue] of Object.entries(nextSearch)) {
 								form.setFieldValue(key as never, searchValue as never);
 							}
 							toast.close();

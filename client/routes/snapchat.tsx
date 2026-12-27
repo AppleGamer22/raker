@@ -1,25 +1,17 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { z } from "zod";
 
 import { scrapeSnapchat } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { snapchatSearchSchema, snapchatSubmitSchema } from "@/lib/schemas";
+
+export { snapchatSearchSchema, snapchatSubmitSchema };
 import { decodeSnapchatFields } from "@/lib/share-url";
 
 const snapchatSearchDefaults = {
 	owner: "",
 	highlight: "",
 };
-
-export const snapchatSearchSchema = z.object({
-	owner: z.string().catch(snapchatSearchDefaults.owner),
-	highlight: z.string().catch(snapchatSearchDefaults.highlight),
-});
-
-export const snapchatSubmitSchema = snapchatSearchSchema.extend({
-	owner: z.string().min(1, "post owner is required"),
-	highlight: z.string(),
-});
 
 export const Route = createFileRoute("/snapchat")({
 	component: Snapchat,

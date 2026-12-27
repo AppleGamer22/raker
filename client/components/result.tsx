@@ -13,7 +13,6 @@ import {
 	PencilIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import z from "zod";
 
 import {
 	getHistory,
@@ -24,8 +23,12 @@ import {
 import { PostType, type ScrapeResponse } from "@/buf/raker/v1/raker_pb";
 import { FileDisplay, FilesCarousel, FileSheet, postTypeString } from "@/components/file-display";
 import { PlatformIcon } from "@/components/post-owner-search-field";
+import { editHistoryCategoriesSchema } from "@/lib/schemas";
+
+export { editHistoryCategoriesSchema };
 
 export { PlatformIcon };
+import { HistoryPostCategoryForm } from "@/components/history-search-form";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,7 +55,6 @@ import { useEditPostOwnerDialog } from "@/hooks/use-edit-post-owner-dialog";
 import { useUser } from "@/hooks/user-provider";
 import { editFileTypesRegexp, timestampFormat, Toaster } from "@/lib/utils";
 import { cn, writeClipboard, defaultPostTypes, inPWA, uniqueArraysEqualAsSets } from "@/lib/utils";
-import { HistoryPostCategoryForm } from "@/routes/history";
 
 export interface PostOwnerRename {
 	type: PostType;
@@ -458,10 +460,6 @@ export function ResultHeader({
 		</span>
 	);
 }
-
-export const editHistoryCategoriesSchema = z.object({
-	categories: z.array(z.string()).catch([]),
-});
 
 export function EditHistoryCategoriesForm({
 	availableCategories,

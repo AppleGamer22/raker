@@ -1,5 +1,4 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { z } from "zod";
 
 import { scrapeInstagram } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import {
@@ -9,21 +8,15 @@ import {
 	useExtractorForm,
 } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { instagramSearchSchema, instagramSubmitSchema } from "@/lib/schemas";
+
+export { instagramSearchSchema, instagramSubmitSchema };
 import { decodeInstagramPostField } from "@/lib/share-url";
 
 const instagramSearchDefaults = {
 	post: "",
 	incognito: false,
 };
-
-export const instagramSearchSchema = z.object({
-	post: z.string().catch(instagramSearchDefaults.post),
-	incognito: z.boolean().catch(instagramSearchDefaults.incognito),
-});
-
-export const instagramSubmitSchema = instagramSearchSchema.extend({
-	post: z.string().min(1, "post ID is required"),
-});
 
 export const Route = createFileRoute("/instagram")({
 	component: Instagram,

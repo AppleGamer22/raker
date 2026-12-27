@@ -9,7 +9,6 @@ import { useForm } from "@tanstack/react-form";
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckIcon, PlusIcon, UserKeyIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import z from "zod";
 
 import type { Passkey } from "@/buf/raker/v1/passkey/passkey_pb";
 import {
@@ -36,6 +35,9 @@ import { useDemoMode } from "@/hooks/demo-mode-provider";
 import { useTheme } from "@/hooks/theme-provider";
 import { useConfirmationDialog } from "@/hooks/use-confirmation-dialog";
 import { useUser } from "@/hooks/user-provider";
+import { updateCategoriesSchema } from "@/lib/schemas";
+
+export { updateCategoriesSchema };
 import { Toaster } from "@/lib/utils";
 // import { createRootRoute } from "@tanstack/react-router";
 
@@ -506,10 +508,6 @@ function UpdateForm() {
 		</form>
 	);
 }
-
-export const updateCategoriesSchema = z.object({
-	categories: z.array(z.string().catch("")),
-});
 
 function Categories() {
 	const { categories, categoriesError, isCategoriesPending, setShouldRefetchCategories } = useUser();

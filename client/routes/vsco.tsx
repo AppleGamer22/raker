@@ -1,25 +1,17 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { z } from "zod";
 
 import { scrapeVSCO } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { vscoSearchSchema, vscoSubmitSchema } from "@/lib/schemas";
+
+export { vscoSearchSchema, vscoSubmitSchema };
 import { decodeVSCOFields } from "@/lib/share-url";
 
 const vscoSearchDefaults = {
 	owner: "",
 	post: "",
 };
-
-export const vscoSearchSchema = z.object({
-	owner: z.string().catch(vscoSearchDefaults.owner),
-	post: z.string().catch(vscoSearchDefaults.post),
-});
-
-export const vscoSubmitSchema = vscoSearchSchema.extend({
-	owner: z.string().min(1, "post owner is required"),
-	post: z.string().min(1, "post ID is required"),
-});
 
 export const Route = createFileRoute("/vsco")({
 	component: VSCO,

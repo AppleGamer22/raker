@@ -1,5 +1,4 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { z } from "zod";
 
 import { scrapeTikTok } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import {
@@ -9,6 +8,9 @@ import {
 	useExtractorForm,
 } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { tikTokSearchSchema, tikTokSubmitSchema } from "@/lib/schemas";
+
+export { tikTokSearchSchema, tikTokSubmitSchema };
 import { decodeTikTokFields } from "@/lib/share-url";
 
 const tikTokSearchDefaults = {
@@ -16,19 +18,6 @@ const tikTokSearchDefaults = {
 	post: "",
 	incognito: false,
 };
-
-export const tikTokSearchSchema = z.object({
-	owner: z.string().catch(tikTokSearchDefaults.owner),
-	post: z.string().catch(tikTokSearchDefaults.post),
-	incognito: z.boolean().catch(tikTokSearchDefaults.incognito),
-});
-
-export const tikTokSubmitSchema = tikTokSearchSchema.extend({
-	// the owner may be empty: short links resolve to the
-	// handle-less https://www.tiktok.com/@/video/ID form
-	owner: z.string(),
-	post: z.string().min(1, "post ID is required"),
-});
 
 export const Route = createFileRoute("/tiktok")({
 	component: TikTok,

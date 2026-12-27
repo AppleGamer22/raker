@@ -1,23 +1,16 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { z } from "zod";
 
 import { scrapeStory } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { storySearchSchema, storySubmitSchema } from "@/lib/schemas";
+
+export { storySearchSchema, storySubmitSchema };
 import { decodeStoryOwnerField } from "@/lib/share-url";
 
 const storySearchDefaults = {
 	owner: "",
 };
-
-export const storySearchSchema = z.object({
-	owner: z.string().catch(storySearchDefaults.owner),
-	// incognito: z.boolean().catch(false),
-});
-
-export const storySubmitSchema = storySearchSchema.extend({
-	owner: z.string().min(1, "story owner is required"),
-});
 
 export const Route = createFileRoute("/story")({
 	component: Story,

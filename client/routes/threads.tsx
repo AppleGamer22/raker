@@ -1,5 +1,4 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { z } from "zod";
 
 import { scrapeThreads } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import {
@@ -9,6 +8,9 @@ import {
 	useExtractorForm,
 } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { threadsSearchSchema, threadsSubmitSchema } from "@/lib/schemas";
+
+export { threadsSearchSchema, threadsSubmitSchema };
 import { decodeThreadsFields } from "@/lib/share-url";
 
 const threadsSearchDefaults = {
@@ -16,17 +18,6 @@ const threadsSearchDefaults = {
 	post: "",
 	incognito: false,
 };
-
-export const threadsSearchSchema = z.object({
-	owner: z.string().catch(threadsSearchDefaults.owner),
-	post: z.string().catch(threadsSearchDefaults.post),
-	incognito: z.boolean().catch(threadsSearchDefaults.incognito),
-});
-
-export const threadsSubmitSchema = threadsSearchSchema.extend({
-	owner: z.string().min(1, "post owner is required"),
-	post: z.string().min(1, "post ID is required"),
-});
 
 export const Route = createFileRoute("/threads")({
 	component: Threads,

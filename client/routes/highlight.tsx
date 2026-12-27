@@ -1,22 +1,16 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { z } from "zod";
 
 import { scrapeHighlight } from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { ExtractorFormShell, ExtractorTextField, useExtractorForm } from "@/components/extractor-form";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
+import { highlightSearchSchema, highlightSubmitSchema } from "@/lib/schemas";
+
+export { highlightSearchSchema, highlightSubmitSchema };
 import { decodeHighlightField } from "@/lib/share-url";
 
 const highlightSearchDefaults = {
 	highlight: "",
 };
-
-export const highlightSearchSchema = z.object({
-	highlight: z.string().catch(highlightSearchDefaults.highlight),
-});
-
-export const highlightSubmitSchema = highlightSearchSchema.extend({
-	highlight: z.string().min(1, "highlight ID is required"),
-});
 
 export const Route = createFileRoute("/highlight")({
 	component: Highlight,

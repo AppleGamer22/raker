@@ -29,6 +29,10 @@ updates:
         patterns:
           - react
           - react-dom
+      arktype:
+        patterns:
+          - arktype
+          - "@ark/*"
   - package-ecosystem: docker
     directory: /
     schedule:

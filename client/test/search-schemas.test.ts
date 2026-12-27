@@ -74,13 +74,9 @@ function expectIssues(schema: StdSchema, input: unknown): NormalizedIssue[] {
 }
 
 describe("extractor search schemas", () => {
-	it("instagram: fills defaults and replaces invalid field types with defaults", () => {
+	it("instagram: fills defaults for missing/undefined, preserves valid values, rejects wrong types", () => {
 		expect(expectValue(instagramSearchSchema, {})).toEqual({ post: "", incognito: false });
 		expect(expectValue(instagramSearchSchema, { post: undefined, incognito: undefined })).toEqual({
-			post: "",
-			incognito: false,
-		});
-		expect(expectValue(instagramSearchSchema, { post: 123, incognito: "true" })).toEqual({
 			post: "",
 			incognito: false,
 		});
@@ -93,55 +89,53 @@ describe("extractor search schemas", () => {
 			post: "abc",
 			incognito: false,
 		});
+		expect(expectIssues(instagramSearchSchema, { post: 123 })[0]?.path).toEqual(["post"]);
+		expect(expectIssues(instagramSearchSchema, { incognito: "true" })[0]?.path).toEqual(["incognito"]);
 	});
 
-	it("story: defaults the owner and preserves a valid one", () => {
+	it("story: defaults the owner, preserves a valid one, rejects a wrong-typed one", () => {
 		expect(expectValue(storySearchSchema, {})).toEqual({ owner: "" });
-		expect(expectValue(storySearchSchema, { owner: 42 })).toEqual({ owner: "" });
 		expect(expectValue(storySearchSchema, { owner: "alice" })).toEqual({ owner: "alice" });
+		expect(expectIssues(storySearchSchema, { owner: 42 })[0]?.path).toEqual(["owner"]);
 	});
 
-	it("highlight: defaults the highlight and preserves a valid one", () => {
+	it("highlight: defaults the highlight, preserves a valid one, rejects a wrong-typed one", () => {
 		expect(expectValue(highlightSearchSchema, {})).toEqual({ highlight: "" });
-		expect(expectValue(highlightSearchSchema, { highlight: null })).toEqual({ highlight: "" });
 		expect(expectValue(highlightSearchSchema, { highlight: "123" })).toEqual({ highlight: "123" });
+		expect(expectIssues(highlightSearchSchema, { highlight: null })[0]?.path).toEqual(["highlight"]);
 	});
 
-	it("threads: defaults owner/post/incognito and replaces invalid types", () => {
+	it("threads: defaults owner/post/incognito, preserves valid values, rejects wrong types", () => {
 		expect(expectValue(threadsSearchSchema, {})).toEqual({ owner: "", post: "", incognito: false });
-		expect(expectValue(threadsSearchSchema, { owner: 1, post: false, incognito: "yes" })).toEqual({
-			owner: "",
-			post: "",
-			incognito: false,
-		});
 		expect(expectValue(threadsSearchSchema, { owner: "alice", post: "42", incognito: true })).toEqual({
 			owner: "alice",
 			post: "42",
 			incognito: true,
 		});
+		const issues = expectIssues(threadsSearchSchema, { owner: 1, post: false, incognito: "yes" });
+		expect(issues.map((i) => i.path[0])).toEqual(expect.arrayContaining(["owner", "post", "incognito"]));
 	});
 
-	it("tiktok: defaults owner/post/incognito and replaces invalid types", () => {
+	it("tiktok: defaults owner/post/incognito and rejects wrong types", () => {
 		expect(expectValue(tikTokSearchSchema, {})).toEqual({ owner: "", post: "", incognito: false });
-		expect(expectValue(tikTokSearchSchema, { owner: null, post: 7, incognito: 1 })).toEqual({
-			owner: "",
-			post: "",
-			incognito: false,
-		});
+		const issues = expectIssues(tikTokSearchSchema, { owner: null, post: 7, incognito: 1 });
+		expect(issues.map((i) => i.path[0])).toEqual(expect.arrayContaining(["owner", "post", "incognito"]));
 	});
 
-	it("vsco: defaults owner/post and replaces invalid types", () => {
+	it("vsco: defaults owner/post, preserves valid values, rejects wrong types", () => {
 		expect(expectValue(vscoSearchSchema, {})).toEqual({ owner: "", post: "" });
-		expect(expectValue(vscoSearchSchema, { owner: [], post: {} })).toEqual({ owner: "", post: "" });
 		expect(expectValue(vscoSearchSchema, { owner: "alice", post: "media/1" })).toEqual({
 			owner: "alice",
 			post: "media/1",
 		});
+		const issues = expectIssues(vscoSearchSchema, { owner: [], post: {} });
+		expect(issues.map((i) => i.path[0])).toEqual(expect.arrayContaining(["owner", "post"]));
 	});
 
-	it("snapchat: defaults owner/highlight and replaces invalid types", () => {
+	it("snapchat: defaults owner/highlight and rejects wrong types", () => {
 		expect(expectValue(snapchatSearchSchema, {})).toEqual({ owner: "", highlight: "" });
-		expect(expectValue(snapchatSearchSchema, { owner: 0, highlight: true })).toEqual({ owner: "", highlight: "" });
+		const issues = expectIssues(snapchatSearchSchema, { owner: 0, highlight: true });
+		expect(issues.map((i) => i.path[0])).toEqual(expect.arrayContaining(["owner", "highlight"]));
 	});
 
 	it("rejects non-object search input", () => {
@@ -157,11 +151,8 @@ describe("extractor submit schemas", () => {
 		const issues = expectIssues(instagramSubmitSchema, { post: "" });
 		expect(issues).toContainEqual(expect.objectContaining({ path: ["post"], message: "post ID is required" }));
 		expect(expectValue(instagramSubmitSchema, { post: "abc" })).toEqual({ post: "abc", incognito: false });
-		// the other fields keep their search-schema catch defaults
-		expect(expectValue(instagramSubmitSchema, { post: "abc", incognito: "true" })).toEqual({
-			post: "abc",
-			incognito: false,
-		});
+		// incognito still defaults when missing, but a wrong-typed value is an error
+		expect(expectIssues(instagramSubmitSchema, { post: "abc", incognito: "true" })[0]?.path).toEqual(["incognito"]);
 		expectIssues(instagramSubmitSchema, {});
 		expectIssues(instagramSubmitSchema, { post: 123 });
 	});
@@ -226,13 +217,10 @@ describe("extractor submit schemas", () => {
 });
 
 describe("share search schema", () => {
-	it("defaults title/text/url and replaces invalid types", () => {
+	it("defaults title/text/url and rejects invalid types", () => {
 		expect(expectValue(shareSearchSchema, {})).toEqual({ title: "", text: "", url: "" });
-		expect(expectValue(shareSearchSchema, { title: 1, text: null, url: [] })).toEqual({
-			title: "",
-			text: "",
-			url: "",
-		});
+		const issues = expectIssues(shareSearchSchema, { title: 1, text: null, url: [] });
+		expect(issues.map((i) => i.path[0])).toEqual(expect.arrayContaining(["title", "text", "url"]));
 		expect(expectValue(shareSearchSchema, { title: "t", text: "x", url: "https://example.com" })).toEqual({
 			title: "t",
 			text: "x",
@@ -241,9 +229,27 @@ describe("share search schema", () => {
 	});
 });
 
+// Annotated so ArkType's precompiler can tell plain validated data (incl. its
+// `to` search param) apart from a validator's own `.to()` method.
+interface HistorySearchData {
+	types: PostType[];
+	exclusive: boolean;
+	categories: string[];
+	page: bigint;
+	owners: Array<{ owner: string; type: number }>;
+	from?: Date;
+	to?: Date;
+	[key: string]: unknown;
+}
+
+interface HistoryFormData {
+	types: PostType[];
+	dates: { from?: unknown; to?: Date };
+}
+
 describe("history search schema", () => {
 	it("fills every default for empty input", () => {
-		const data = expectValue(historySearchSchema, {});
+		const data: HistorySearchData = expectValue(historySearchSchema, {});
 		expect(data.types).toEqual(historySearchDefaults.types);
 		expect(data.types).toEqual(defaultPostTypes);
 		expect(data.exclusive).toBe(false);
@@ -263,23 +269,23 @@ describe("history search schema", () => {
 		}
 	});
 
-	it("keeps valid types and falls back to all post types as a whole otherwise", () => {
+	it("keeps valid types and rejects invalid ones", () => {
 		expect(expectValue(historySearchSchema, { types: [PostType.Instagram, PostType.TikTok] }).types).toEqual([
 			PostType.Instagram,
 			PostType.TikTok,
 		]);
 		for (const types of [[99], ["Instagram"], "x", [PostType.VSCO, "bogus"]]) {
-			expect(expectValue(historySearchSchema, { types }).types).toEqual(defaultPostTypes);
+			expect(expectIssues(historySearchSchema, { types })[0]?.path[0]).toBe("types");
 		}
 	});
 
-	it("defaults exclusive unless it is a real boolean, and categories unless all strings", () => {
+	it("defaults exclusive unless it is a real boolean, and rejects non-boolean/non-string-array values", () => {
 		expect(expectValue(historySearchSchema, { exclusive: true }).exclusive).toBe(true);
 		for (const exclusive of ["true", 1, null]) {
-			expect(expectValue(historySearchSchema, { exclusive }).exclusive).toBe(false);
+			expect(expectIssues(historySearchSchema, { exclusive })[0]?.path).toEqual(["exclusive"]);
 		}
 		expect(expectValue(historySearchSchema, { categories: ["a", "b"] }).categories).toEqual(["a", "b"]);
-		expect(expectValue(historySearchSchema, { categories: ["a", 1] }).categories).toEqual([]);
+		expect(expectIssues(historySearchSchema, { categories: ["a", 1] })[0]?.path).toEqual(["categories", 1]);
 	});
 
 	it("coerces from/to to dates, falling back to undefined, and rejects a future to", () => {
@@ -289,13 +295,15 @@ describe("history search schema", () => {
 		expect(expectValue(historySearchSchema, { from: 0 }).from).toEqual(new Date(0));
 		expect(expectValue(historySearchSchema, { from: null }).from).toEqual(new Date(0));
 
-		expect(expectValue(historySearchSchema, { to: "2020-01-01" }).to).toEqual(new Date("2020-01-01"));
-		expect(expectValue(historySearchSchema, { to: "garbage" }).to).toBeUndefined();
+		expect((expectValue(historySearchSchema, { to: "2020-01-01" }) as HistorySearchData).to).toEqual(
+			new Date("2020-01-01"),
+		);
+		expect((expectValue(historySearchSchema, { to: "garbage" }) as HistorySearchData).to).toBeUndefined();
 		const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-		expect(expectValue(historySearchSchema, { to: future }).to).toBeUndefined();
+		expect((expectValue(historySearchSchema, { to: future }) as HistorySearchData).to).toBeUndefined();
 	});
 
-	it("keeps valid owners (including the -1 any-type wildcard) and falls back to [] as a whole otherwise", () => {
+	it("keeps valid owners (including the -1 any-type wildcard) and rejects invalid ones", () => {
 		expect(
 			expectValue(historySearchSchema, { owners: [{ owner: "alice", type: PostType.Instagram }] }).owners,
 		).toEqual([{ owner: "alice", type: PostType.Instagram }]);
@@ -303,12 +311,12 @@ describe("history search schema", () => {
 			{ owner: "alice", type: -1 },
 		]);
 		for (const owners of [[{ owner: "alice", type: 99 }], [{ owner: 5, type: 0 }], "x", [{ type: 0 }]]) {
-			expect(expectValue(historySearchSchema, { owners }).owners).toEqual([]);
+			expect(expectIssues(historySearchSchema, { owners })[0]?.path[0]).toBe("owners");
 		}
 	});
 
 	it("strips undeclared keys and rejects non-object input", () => {
-		const data = expectValue(historySearchSchema, { page: "2", hacker: true });
+		const data: HistorySearchData = expectValue(historySearchSchema, { page: "2", hacker: true });
 		expect(data.page).toBe(2n);
 		expect(data.hacker).toBeUndefined();
 		expect(expectIssues(historySearchSchema, null)).toHaveLength(1);
@@ -317,7 +325,7 @@ describe("history search schema", () => {
 
 describe("map search schema", () => {
 	it("shares the history defaults/coercions", () => {
-		const data = expectValue(mapSearchSchema, {});
+		const data: HistorySearchData = expectValue(mapSearchSchema, {});
 		expect(data.types).toEqual(defaultPostTypes);
 		expect(data.page).toBe(1n);
 		expect(data.exclusive).toBe(false);
@@ -327,7 +335,7 @@ describe("map search schema", () => {
 		expect(expectValue(mapSearchSchema, { page: "abc" }).page).toBe(1n);
 		expect(expectValue(mapSearchSchema, { types: [PostType.VSCO] }).types).toEqual([PostType.VSCO]);
 		const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-		expect(expectValue(mapSearchSchema, { to: future }).to).toBeUndefined();
+		expect((expectValue(mapSearchSchema, { to: future }) as HistorySearchData).to).toBeUndefined();
 	});
 });
 
@@ -341,34 +349,41 @@ describe("history form schema", () => {
 
 	it("accepts a valid form value with a from-only date range", () => {
 		const from = new Date(2020, 0, 1);
-		const data = expectValue(historyFormSchema, { ...baseForm, dates: { from } });
+		const data: HistoryFormData = expectValue(historyFormSchema, { ...baseForm, dates: { from } });
 		expect(data.types).toEqual([PostType.Instagram]);
 		expect(data.dates.from).toEqual(from);
 	});
 
-	it("accepts missing, junk, or null dates by falling back to { from: undefined }", () => {
-		for (const input of [{}, { dates: undefined }, { dates: "junk" }, { dates: null }]) {
-			const data = expectValue(historyFormSchema, { ...baseForm, ...input });
-			expect(data.dates.from).toBeUndefined();
-			expect(data.dates.to).toBeUndefined();
+	it("falls back for missing/undefined dates and rejects junk/null dates", () => {
+		for (const input of [{}, { dates: undefined }]) {
+			const data: HistoryFormData = expectValue(historyFormSchema, { ...baseForm, ...input });
+			const dates: { from?: unknown; to?: Date } = data.dates;
+			expect(dates.from).toBeUndefined();
+			expect(dates.to).toBeUndefined();
+		}
+		for (const input of [{ dates: "junk" }, { dates: null }]) {
+			expect(expectIssues(historyFormSchema, { ...baseForm, ...input })[0]?.path).toEqual(["dates"]);
 		}
 	});
 
 	it("z.custom from accepts any runtime value unchanged", () => {
-		const data = expectValue(historyFormSchema, { ...baseForm, dates: { from: "not-a-date" } });
+		const data: HistoryFormData = expectValue(historyFormSchema, { ...baseForm, dates: { from: "not-a-date" } });
 		expect(data.dates.from).toBe("not-a-date");
 	});
 
-	// Current quirk, characterized as-is: `z.date().max(new Date().getDate())` bounds `to`
-	// by the day-of-month as a millisecond timestamp, so any real `to` date fails the
-	// dates object and the .catch replaces it wholesale -- the to>=from refine never fires.
-	it("currently discards the whole dates object whenever a real to date is present", () => {
-		const data = expectValue(historyFormSchema, {
+	// Inherited quirk: the old z.date().max(new Date().getDate()) bounds `to` by the
+	// day-of-month as a millisecond timestamp, so any real `to` date exceeds it and
+	// the whole dates object is discarded (validation only; form values are untouched,
+	// so date-range searches still submit with the picked dates) -- the to>=from
+	// refine therefore never fires.
+	it("discards the whole dates object whenever a real to date is present (max(getDate()) quirk)", () => {
+		const data: HistoryFormData = expectValue(historyFormSchema, {
 			...baseForm,
 			dates: { from: new Date(2020, 0, 1), to: new Date(2021, 0, 1) },
 		});
-		expect(data.dates.from).toBeUndefined();
-		expect(data.dates.to).toBeUndefined();
+		const dates: { from?: unknown; to?: Date } = data.dates;
+		expect(dates.from).toBeUndefined();
+		expect(dates.to).toBeUndefined();
 	});
 
 	it("rejects invalid types/ownersSearchValue (no catch on those fields)", () => {
@@ -382,20 +397,21 @@ describe("history form schema", () => {
 });
 
 describe("category schemas", () => {
-	it("index updateCategoriesSchema: non-strings become '' per element, the array itself is required", () => {
+	it("index updateCategoriesSchema: elements must be strings and the array itself is required", () => {
 		expect(expectValue(updateCategoriesSchema, { categories: [] })).toEqual({ categories: [] });
-		expect(expectValue(updateCategoriesSchema, { categories: ["a", 5, null, "b"] })).toEqual({
-			categories: ["a", "", "", "b"],
-		});
+		expect(expectIssues(updateCategoriesSchema, { categories: ["a", 5, null, "b"] })[0]?.path).toEqual([
+			"categories",
+			1,
+		]);
 		expect(expectIssues(updateCategoriesSchema, {})[0]?.path).toEqual(["categories"]);
 		expect(expectIssues(updateCategoriesSchema, { categories: "a" })[0]?.path).toEqual(["categories"]);
 	});
 
-	it("result editHistoryCategoriesSchema: any invalid categories value becomes []", () => {
+	it("result editHistoryCategoriesSchema: defaults when missing/undefined, rejects invalid values", () => {
 		expect(expectValue(editHistoryCategoriesSchema, {})).toEqual({ categories: [] });
 		expect(expectValue(editHistoryCategoriesSchema, { categories: undefined })).toEqual({ categories: [] });
 		expect(expectValue(editHistoryCategoriesSchema, { categories: ["a"] })).toEqual({ categories: ["a"] });
-		expect(expectValue(editHistoryCategoriesSchema, { categories: [1] })).toEqual({ categories: [] });
-		expect(expectValue(editHistoryCategoriesSchema, { categories: "a" })).toEqual({ categories: [] });
+		expect(expectIssues(editHistoryCategoriesSchema, { categories: [1] })[0]?.path).toEqual(["categories", 0]);
+		expect(expectIssues(editHistoryCategoriesSchema, { categories: "a" })[0]?.path).toEqual(["categories"]);
 	});
 });

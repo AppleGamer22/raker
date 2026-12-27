@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { precompile } from "@ark/aot/unplugin";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { devtools } from "@tanstack/devtools-vite";
@@ -43,12 +44,12 @@ export default defineConfig(({ command }) => {
 				routesDirectory: "./client/routes",
 				generatedRouteTree: "./client/routeTree.gen.ts",
 			}),
-			devtools(),
+			precompile.vite(),
 			react(),
-
 			babel({
 				presets: [reactCompilerPreset()],
 			}) as PluginOption,
+			devtools(),
 			{
 				name: "setup-mediapipe-assets",
 				async configResolved() {
