@@ -87,6 +87,48 @@ func TestResolveShareURLRefusesNonHTTPRedirect(t *testing.T) {
 	assert.ErrorContains(t, err, "ftp")
 }
 
+func TestStripShareTrackingParams(t *testing.T) {
+	for rawQuery, expected := range map[string]string{
+		"":                                       "",
+		"keep=1":                                 "keep=1",
+		"igsh=abc":                               "",
+		"igsh=abc&igshid=x":                      "",
+		"keep=1&igsh=abc&utm_source=share_sheet": "keep=1",
+		"utm_campaign=x&keep=1":                  "keep=1",
+		"IGSH=abc&Keep=1&UTM_SOURCE=x":           "Keep=1",
+		"ig%73h=abc&keep=1":                      "keep=1",
+		"a=1&utm_source=x&b=2&igsh=y&c=3":        "a=1&b=2&c=3",
+		"sid=1&keep=1":                           "sid=1&keep=1",
+		"video_id=123&is_from_webapp=1":          "video_id=123",
+		"keep=1&share_link_id=abc&keep=2":        "keep=1&keep=2",
+	} {
+		assert.Equal(t, expected, stripShareTrackingParams(rawQuery), rawQuery)
+	}
+}
+
+func TestResolveShareURLStripsTrackingParams(t *testing.T) {
+	var received []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received = append(received, r.URL.RawQuery)
+		if r.URL.Path != "/final" {
+			// A Location header set by the platform is followed verbatim:
+			// only the first and last URLs of the chain are cleaned.
+			http.Redirect(w, r, "/final?keep=1&igsh=from-redirect", http.StatusFound)
+		}
+	}))
+	t.Cleanup(server.Close)
+	client := newShareResolveClient()
+
+	rawURL := server.URL + "/hop?keep=1&igsh=ARCTIC&utm_source=share_sheet"
+	finalURL, err := resolveShareURL(client, rawURL, allowAllHosts)
+
+	require.NoError(t, err)
+	// the initial request loses its tracking parameters...
+	assert.Equal(t, []string{"keep=1", "keep=1&igsh=from-redirect"}, received)
+	// ...and the returned URL loses the ones the platform added on the way.
+	assert.Equal(t, server.URL+"/final?keep=1", finalURL)
+}
+
 func TestResolveShareURLValidatesInput(t *testing.T) {
 	client := newShareResolveClient()
 
