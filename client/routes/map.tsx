@@ -44,24 +44,26 @@ const satelliteLabelsTiles = [
 	"https://services.arcgisonline.com/arcgis/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
 ];
 
+export const mapSearchSchema = z.object({
+	types: z.array(z.enum(PostType)).catch(historySearchDefaults.types),
+	exclusive: z.boolean().catch(historySearchDefaults.exclusive),
+	categories: z.array(z.string()).catch(historySearchDefaults.categories),
+	page: z.coerce.bigint().min(1n).catch(historySearchDefaults.page),
+	from: z.coerce.date().optional().catch(undefined),
+	to: z.coerce.date().max(new Date()).optional().catch(undefined),
+	owners: z
+		.array(
+			z.object({
+				owner: z.string(),
+				type: z.union([z.enum(PostType), z.literal(-1)]),
+			}),
+		)
+		.catch(historySearchDefaults.owners),
+});
+
 export const Route = createFileRoute("/map")({
 	component: MapSearch,
-	validateSearch: z.object({
-		types: z.array(z.enum(PostType)).catch(historySearchDefaults.types),
-		exclusive: z.boolean().catch(historySearchDefaults.exclusive),
-		categories: z.array(z.string()).catch(historySearchDefaults.categories),
-		page: z.coerce.bigint().min(1n).catch(historySearchDefaults.page),
-		from: z.coerce.date().optional().catch(undefined),
-		to: z.coerce.date().max(new Date()).optional().catch(undefined),
-		owners: z
-			.array(
-				z.object({
-					owner: z.string(),
-					type: z.union([z.enum(PostType), z.literal(-1)]),
-				}),
-			)
-			.catch(historySearchDefaults.owners),
-	}),
+	validateSearch: mapSearchSchema,
 	search: {
 		middlewares: [stripSearchParams(historySearchDefaults)],
 	},

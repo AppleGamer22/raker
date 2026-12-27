@@ -10,9 +10,13 @@ const storySearchDefaults = {
 	owner: "",
 };
 
-const storySearchSchema = z.object({
+export const storySearchSchema = z.object({
 	owner: z.string().catch(storySearchDefaults.owner),
 	// incognito: z.boolean().catch(false),
+});
+
+export const storySubmitSchema = storySearchSchema.extend({
+	owner: z.string().min(1, "story owner is required"),
 });
 
 export const Route = createFileRoute("/story")({
@@ -32,9 +36,7 @@ function Story() {
 		search: { owner },
 		validators: {
 			onChange: storySearchSchema,
-			onSubmit: storySearchSchema.extend({
-				owner: z.string().min(1, "story owner is required"),
-			}),
+			onSubmit: storySubmitSchema,
 		},
 		mutation: scrapeStory,
 		autoSubmitWhen: ({ owner }) => owner.length > 0,

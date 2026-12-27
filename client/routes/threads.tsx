@@ -17,10 +17,15 @@ const threadsSearchDefaults = {
 	incognito: false,
 };
 
-const threadsSearchSchema = z.object({
+export const threadsSearchSchema = z.object({
 	owner: z.string().catch(threadsSearchDefaults.owner),
 	post: z.string().catch(threadsSearchDefaults.post),
 	incognito: z.boolean().catch(threadsSearchDefaults.incognito),
+});
+
+export const threadsSubmitSchema = threadsSearchSchema.extend({
+	owner: z.string().min(1, "post owner is required"),
+	post: z.string().min(1, "post ID is required"),
 });
 
 export const Route = createFileRoute("/threads")({
@@ -40,10 +45,7 @@ function Threads() {
 		search: { owner, post, incognito },
 		validators: {
 			onChange: threadsSearchSchema,
-			onSubmit: threadsSearchSchema.extend({
-				owner: z.string().min(1, "post owner is required"),
-				post: z.string().min(1, "post ID is required"),
-			}),
+			onSubmit: threadsSubmitSchema,
 		},
 		mutation: scrapeThreads,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,

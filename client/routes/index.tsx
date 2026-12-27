@@ -507,7 +507,7 @@ function UpdateForm() {
 	);
 }
 
-const updateCategoriesSchema = z.object({
+export const updateCategoriesSchema = z.object({
 	categories: z.array(z.string().catch("")),
 });
 

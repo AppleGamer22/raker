@@ -10,8 +10,12 @@ const highlightSearchDefaults = {
 	highlight: "",
 };
 
-const highlightSearchSchema = z.object({
+export const highlightSearchSchema = z.object({
 	highlight: z.string().catch(highlightSearchDefaults.highlight),
+});
+
+export const highlightSubmitSchema = highlightSearchSchema.extend({
+	highlight: z.string().min(1, "highlight ID is required"),
 });
 
 export const Route = createFileRoute("/highlight")({
@@ -31,9 +35,7 @@ function Highlight() {
 		search: { highlight },
 		validators: {
 			onChange: highlightSearchSchema,
-			onSubmit: highlightSearchSchema.extend({
-				highlight: z.string().min(1, "highlight ID is required"),
-			}),
+			onSubmit: highlightSubmitSchema,
 		},
 		mutation: scrapeHighlight,
 		autoSubmitWhen: ({ highlight }) => highlight.length > 0,

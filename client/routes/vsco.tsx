@@ -11,9 +11,14 @@ const vscoSearchDefaults = {
 	post: "",
 };
 
-const vscoSearchSchema = z.object({
+export const vscoSearchSchema = z.object({
 	owner: z.string().catch(vscoSearchDefaults.owner),
 	post: z.string().catch(vscoSearchDefaults.post),
+});
+
+export const vscoSubmitSchema = vscoSearchSchema.extend({
+	owner: z.string().min(1, "post owner is required"),
+	post: z.string().min(1, "post ID is required"),
 });
 
 export const Route = createFileRoute("/vsco")({
@@ -33,10 +38,7 @@ function VSCO() {
 		search: { owner, post },
 		validators: {
 			onChange: vscoSearchSchema,
-			onSubmit: vscoSearchSchema.extend({
-				owner: z.string().min(1, "post owner is required"),
-				post: z.string().min(1, "post ID is required"),
-			}),
+			onSubmit: vscoSubmitSchema,
 		},
 		mutation: scrapeVSCO,
 		autoSubmitWhen: ({ owner, post }) => owner.length > 0 || post.length > 0,

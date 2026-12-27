@@ -16,9 +16,13 @@ const instagramSearchDefaults = {
 	incognito: false,
 };
 
-const instagramSearchSchema = z.object({
+export const instagramSearchSchema = z.object({
 	post: z.string().catch(instagramSearchDefaults.post),
 	incognito: z.boolean().catch(instagramSearchDefaults.incognito),
+});
+
+export const instagramSubmitSchema = instagramSearchSchema.extend({
+	post: z.string().min(1, "post ID is required"),
 });
 
 export const Route = createFileRoute("/instagram")({
@@ -38,9 +42,7 @@ function Instagram() {
 		search: { post, incognito },
 		validators: {
 			onChange: instagramSearchSchema,
-			onSubmit: instagramSearchSchema.extend({
-				post: z.string().min(1, "post ID is required"),
-			}),
+			onSubmit: instagramSubmitSchema,
 		},
 		mutation: scrapeInstagram,
 		autoSubmitWhen: ({ post }) => post.length > 0,

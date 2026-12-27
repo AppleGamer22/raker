@@ -459,6 +459,10 @@ export function ResultHeader({
 	);
 }
 
+export const editHistoryCategoriesSchema = z.object({
+	categories: z.array(z.string()).catch([]),
+});
+
 export function EditHistoryCategoriesForm({
 	availableCategories,
 	result,
@@ -474,9 +478,7 @@ export function EditHistoryCategoriesForm({
 			categories: result.categories,
 		},
 		validators: {
-			onSubmit: z.object({
-				categories: z.array(z.string()).catch([]),
-			}),
+			onSubmit: editHistoryCategoriesSchema,
 		},
 		onSubmit: async ({ value: { categories } }) => {
 			try {
