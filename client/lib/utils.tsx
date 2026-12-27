@@ -112,5 +112,7 @@ export const editFileTypesRegexp = new RegExp(
 	`\\.(${FileTypePatterns.JPEG})|(${FileTypePatterns.WebP})|(${FileTypePatterns.MP4})\$`,
 );
 export const cropFileTypesRegexp = new RegExp(`\\.(${FileTypePatterns.JPEG})|(${FileTypePatterns.WebP})\$`);
+// Only MP4: the server cuts MP4/MPEG-TS with ffmpeg, and stored videos are MP4 (WebM is not cuttable).
+export const cutFileTypesRegexp = new RegExp(`\\.(${FileTypePatterns.MP4})\$`);
 
 export const primaryColor = getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim();

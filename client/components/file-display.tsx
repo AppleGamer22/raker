@@ -9,6 +9,7 @@ import {
 	RotateCcwIcon,
 	RotateCwIcon,
 	ScanSquare,
+	ScissorsIcon,
 	StickyNotesIcon,
 	XIcon,
 } from "lucide-react";
@@ -28,7 +29,13 @@ import {
 } from "react";
 import { Resizable, type ResizeCallbackData } from "react-resizable";
 
-import { cropFile, duplicateFile, rotateFile } from "@/buf/raker/v1/raker-RakerServer_connectquery";
+import {
+	cropFile,
+	cutOutVideo,
+	duplicateFile,
+	rotateFile,
+	trimVideo,
+} from "@/buf/raker/v1/raker-RakerServer_connectquery";
 import { PostType, type ScrapeResponse } from "@/buf/raker/v1/raker_pb";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -42,9 +49,10 @@ import {
 } from "@/components/ui/carousel";
 import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Slider } from "@/components/ui/slider";
 import { GoogleMapsLink } from "@/components/ui/svgs/google";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn, cropFileTypesRegexp, imageTypesRegexp, Toaster, videoTypesRegexp } from "@/lib/utils";
+import { cn, cropFileTypesRegexp, cutFileTypesRegexp, imageTypesRegexp, Toaster, videoTypesRegexp } from "@/lib/utils";
 
 export function postTypeString(type: PostType): string {
 	switch (type) {
@@ -931,6 +939,188 @@ export function CropPreview({
 	);
 }
 
+const VIDEO_CUT_STEP = 0.1;
+// Absorbs floating point rounding when checking whether the selection covers the whole video.
+const SECTION_EDGE_EPSILON = 0.05;
+
+export function formatSectionSeconds(seconds: number): string {
+	if (seconds >= 60) {
+		const minutes = Math.floor(seconds / 60);
+		const rest = seconds - minutes * 60;
+		return `${minutes}:${rest.toFixed(1).padStart(4, "0")}`;
+	}
+	return `${seconds.toFixed(1)}s`;
+}
+
+export function VideoCutPreview({
+	username,
+	file,
+	post: { postType, postOwner, post },
+	onCutChange,
+	cacheBuster,
+}: {
+	username: string;
+	file: string;
+	post: ScrapeResponse;
+	onCutChange: () => void;
+	cacheBuster?: number | string;
+}) {
+	const trimVideoMutation = useConnectMutation(trimVideo);
+	const cutOutVideoMutation = useConnectMutation(cutOutVideo);
+	const videoRef = useRef<HTMLVideoElement | null>(null);
+	const [duration, setDuration] = useState<number | null>(null);
+	const [section, setSection] = useState<[number, number]>([0, 0]);
+
+	const [prevFile, setPrevFile] = useState(file);
+	const [prevCacheBuster, setPrevCacheBuster] = useState(cacheBuster);
+
+	// Reset section state if the file or cacheBuster changes (e.g., after a successful save)
+	if (prevFile !== file || prevCacheBuster !== cacheBuster) {
+		setPrevFile(file);
+		setPrevCacheBuster(cacheBuster);
+		setDuration(null);
+		setSection([0, 0]);
+	}
+
+	const selectionReady = duration !== null && section[1] - section[0] >= VIDEO_CUT_STEP;
+	const isFullSelection =
+		duration !== null && section[0] <= SECTION_EDGE_EPSILON && section[1] >= duration - SECTION_EDGE_EPSILON;
+	const pending = trimVideoMutation.isPending || cutOutVideoMutation.isPending;
+
+	const handleLoadedMetadata = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+		const videoDuration = event.currentTarget.duration;
+		if (!Number.isFinite(videoDuration) || videoDuration <= 0) {
+			return;
+		}
+		setDuration(videoDuration);
+		setSection([0, videoDuration]);
+	}, []);
+
+	const handleSectionChange = useCallback(
+		(value: number | readonly number[]) => {
+			if (duration === null || !Array.isArray(value) || value.length !== 2) {
+				return;
+			}
+			const [start, end] = value;
+			if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+				return;
+			}
+			// Scrub the preview to the edge of the section that just moved.
+			const video = videoRef.current;
+			if (video) {
+				if (start !== section[0]) {
+					video.currentTime = start;
+				} else if (end !== section[1]) {
+					video.currentTime = Math.max(start, end - VIDEO_CUT_STEP);
+				}
+			}
+			setSection([start, end]);
+		},
+		[duration, section],
+	);
+
+	const handleTimeUpdate = useCallback(
+		(event: SyntheticEvent<HTMLVideoElement>) => {
+			const video = event.currentTarget;
+			if (duration === null || video.paused || video.seeking || !selectionReady || isFullSelection) {
+				return;
+			}
+			// Loop playback within the selected section.
+			if (video.currentTime >= section[1]) {
+				video.currentTime = section[0];
+			}
+		},
+		[duration, selectionReady, isFullSelection, section],
+	);
+
+	const handleKeepSection = useCallback(async () => {
+		try {
+			await trimVideoMutation.mutateAsync({
+				fileRequest: { postType, postOwner, post, file },
+				start: section[0],
+				end: section[1],
+			});
+			onCutChange();
+		} catch (err) {
+			Toaster.error(err as Error);
+		}
+	}, [trimVideoMutation, postType, postOwner, post, file, section, onCutChange]);
+
+	const handleCutOutSection = useCallback(async () => {
+		try {
+			await cutOutVideoMutation.mutateAsync({
+				fileRequest: { postType, postOwner, post, file },
+				start: section[0],
+				end: section[1],
+			});
+			onCutChange();
+		} catch (err) {
+			Toaster.error(err as Error);
+		}
+	}, [cutOutVideoMutation, postType, postOwner, post, file, section, onCutChange]);
+
+	const url =
+		`/api/storage/${username}/${postTypeString(postType)}/${postOwner}/${file}` +
+		(cacheBuster ? `?v=${cacheBuster}` : "");
+
+	return (
+		<TabsContent value="cut" className="flex max-h-full min-h-0 w-auto flex-col items-center gap-2">
+			<ButtonGroup>
+				<Button
+					variant="outline"
+					disabled={pending || !selectionReady || isFullSelection}
+					onClick={handleKeepSection}
+				>
+					<CropIcon />
+					Keep Section
+				</Button>
+				<Button
+					variant="outline"
+					disabled={pending || !selectionReady || isFullSelection}
+					onClick={handleCutOutSection}
+				>
+					<ScissorsIcon />
+					Cut Out Section
+				</Button>
+			</ButtonGroup>
+			<div className={`w-full ${pending ? "visible" : "invisible"}`}>
+				<Progress value={null} />
+			</div>
+			<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-10 sm:px-0">
+				<video
+					ref={videoRef}
+					src={url}
+					onLoadedMetadata={handleLoadedMetadata}
+					onTimeUpdate={handleTimeUpdate}
+					preload="metadata"
+					className="max-h-[50vh] w-auto rounded-xl"
+					controls
+					muted
+					loop
+					playsInline
+				/>
+				{duration !== null && (
+					<Slider
+						value={section}
+						min={0}
+						max={duration}
+						step={VIDEO_CUT_STEP}
+						onValueChange={handleSectionChange}
+						disabled={pending}
+						className="w-full max-w-xl"
+					/>
+				)}
+				{duration !== null && (
+					<div className="section-readout text-sm text-muted-foreground">
+						{formatSectionSeconds(section[0])} – {formatSectionSeconds(section[1])} ·{" "}
+						{formatSectionSeconds(section[1] - section[0])} selected
+					</div>
+				)}
+			</div>
+		</TabsContent>
+	);
+}
+
 export function FileSheet({
 	trigger,
 	username,
@@ -942,7 +1132,7 @@ export function FileSheet({
 	file: string;
 	post: ScrapeResponse;
 }) {
-	const [selectedTab, setSelectedTab] = useState<"view" | "crop" | "rotate">("view");
+	const [selectedTab, setSelectedTab] = useState<"view" | "crop" | "cut" | "rotate">("view");
 
 	const [viewReloadKey, setViewReloadKey] = useState(0);
 
@@ -1000,6 +1190,12 @@ export function FileSheet({
 								Crop
 							</TabsTrigger>
 						)}
+						{cutFileTypesRegexp.test(file) && (
+							<TabsTrigger value="cut">
+								<ScissorsIcon />
+								Cut
+							</TabsTrigger>
+						)}
 						<TabsTrigger value="rotate">
 							<RotateCwIcon />
 							Rotate
@@ -1028,6 +1224,18 @@ export function FileSheet({
 								}}
 								cacheBuster={viewReloadKey}
 							/>
+							{cutFileTypesRegexp.test(file) && (
+								<VideoCutPreview
+									file={file}
+									post={post}
+									username={username}
+									onCutChange={() => {
+										setSelectedTab("view");
+										refreshEditedFile();
+									}}
+									cacheBuster={viewReloadKey}
+								/>
+							)}
 							<TabsContent
 								value="rotate"
 								className="flex max-h-full min-h-0 w-auto flex-col items-center gap-2"
