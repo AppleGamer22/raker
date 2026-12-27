@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PostType, RakerServer, type ScrapeResponse, type VideoSectionRequest } from "@/buf/raker/v1/raker_pb";
-import { formatSectionSeconds, VideoCutPreview } from "@/components/file-display";
+import { formatInputSeconds, formatSectionSeconds, VideoCutPreview } from "@/components/file-display";
 import { Tabs } from "@/components/ui/tabs";
 
 const post = { postType: PostType.TikTok, postOwner: "alice", post: "p1" } as ScrapeResponse;
@@ -84,12 +84,24 @@ function getButton(name: RegExp) {
 	return screen.getByRole("button", { name }) as HTMLButtonElement;
 }
 
-function readout(container: HTMLElement) {
-	const element = container.querySelector<HTMLElement>(".section-readout");
-	if (!element) {
+function sectionInput(container: HTMLElement, label: "Section start in seconds" | "Section end in seconds") {
+	const input = container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+	if (!input) {
+		throw new Error(`${label} input not rendered`);
+	}
+	return input;
+}
+
+function selectedText(container: HTMLElement) {
+	const row = container.querySelector<HTMLElement>(".section-readout");
+	if (!row) {
 		throw new Error("Section readout not rendered");
 	}
-	return element.textContent;
+	const last = row.lastElementChild;
+	if (!last) {
+		throw new Error("Selected span not rendered");
+	}
+	return last.textContent;
 }
 
 function lastRequest(spy: SectionSpy): VideoSectionRequest {
@@ -110,6 +122,14 @@ describe("formatSectionSeconds", () => {
 	});
 });
 
+describe("formatInputSeconds", () => {
+	it("renders one decimal without a unit suffix", () => {
+		expect(formatInputSeconds(0)).toBe("0.0");
+		expect(formatInputSeconds(6)).toBe("6.0");
+		expect(formatInputSeconds(0.30000000000000004)).toBe("0.3");
+	});
+});
+
 describe("VideoCutPreview", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -127,7 +147,9 @@ describe("VideoCutPreview", () => {
 		loadVideo(container);
 
 		expect(getThumbs(container)).toHaveLength(2);
-		expect(readout(container)).toBe("0.0s – 6.0s · 6.0s selected");
+		expect(sectionInput(container, "Section start in seconds").value).toBe("0.0");
+		expect(sectionInput(container, "Section end in seconds").value).toBe("6.0");
+		expect(selectedText(container)).toBe("6.0s selected");
 		expect(getButton(/Keep Section/).disabled).toBe(true);
 		expect(getButton(/Cut Out Section/).disabled).toBe(true);
 	});
@@ -137,7 +159,8 @@ describe("VideoCutPreview", () => {
 		loadVideo(container);
 
 		setThumbValue(container, 0, 0.1);
-		expect(readout(container)).toBe("0.1s – 6.0s · 5.9s selected");
+		expect(sectionInput(container, "Section start in seconds").value).toBe("0.1");
+		expect(selectedText(container)).toBe("5.9s selected");
 		expect(getButton(/Keep Section/).disabled).toBe(false);
 		expect(getButton(/Cut Out Section/).disabled).toBe(false);
 
@@ -163,7 +186,7 @@ describe("VideoCutPreview", () => {
 		loadVideo(container);
 
 		setThumbValue(container, 1, 5.9);
-		expect(readout(container)).toBe("0.0s – 5.9s · 5.9s selected");
+		expect(sectionInput(container, "Section end in seconds").value).toBe("5.9");
 		expect(getButton(/Cut Out Section/).disabled).toBe(false);
 
 		fireEvent.click(getButton(/Cut Out Section/));
@@ -219,15 +242,18 @@ describe("VideoCutPreview", () => {
 		const { container, rerenderCut } = renderCut();
 		loadVideo(container);
 		setThumbValue(container, 0, 0.1);
-		expect(readout(container)).toBe("0.1s – 6.0s · 5.9s selected");
+		expect(sectionInput(container, "Section start in seconds").value).toBe("0.1");
 
 		rerenderCut(2);
 		expect(container.querySelector('[data-slot="slider"]')).toBeNull();
+		expect(container.querySelector(".section-readout")).toBeNull();
 		expect(getButton(/Keep Section/).disabled).toBe(true);
 
 		// The metadata event fires again for the reloaded video.
 		loadVideo(container);
-		expect(readout(container)).toBe("0.0s – 6.0s · 6.0s selected");
+		expect(sectionInput(container, "Section start in seconds").value).toBe("0.0");
+		expect(sectionInput(container, "Section end in seconds").value).toBe("6.0");
+		expect(selectedText(container)).toBe("6.0s selected");
 	});
 
 	it("stays open when the server rejects the cut", async () => {
@@ -242,5 +268,101 @@ describe("VideoCutPreview", () => {
 			expect(cutOutSpy).toHaveBeenCalled();
 		});
 		expect(onCutChange).not.toHaveBeenCalled();
+	});
+
+	it("commits a typed start on blur, scrubs to it, and sends it", async () => {
+		const { container, trimSpy, onCutChange } = renderCut();
+		const video = loadVideo(container);
+		const start = sectionInput(container, "Section start in seconds");
+
+		fireEvent.change(start, { target: { value: "2" } });
+		fireEvent.blur(start);
+
+		expect(start.value).toBe("2.0");
+		expect(selectedText(container)).toBe("4.0s selected");
+		expect(video.currentTime).toBeCloseTo(2);
+		expect(getButton(/Keep Section/).disabled).toBe(false);
+
+		fireEvent.click(getButton(/Keep Section/));
+		await waitFor(() => {
+			expect(onCutChange).toHaveBeenCalledTimes(1);
+		});
+		expect(lastRequest(trimSpy).start).toBeCloseTo(2);
+		expect(lastRequest(trimSpy).end).toBeCloseTo(6);
+	});
+
+	it("commits a typed end on Enter without a manual blur", () => {
+		const { container } = renderCut();
+		loadVideo(container);
+		const end = sectionInput(container, "Section end in seconds");
+
+		fireEvent.change(end, { target: { value: "3.5" } });
+		fireEvent.keyDown(end, { key: "Enter" });
+
+		expect(end.value).toBe("3.5");
+		expect(selectedText(container)).toBe("3.5s selected");
+	});
+
+	it("accepts a comma as the decimal separator", () => {
+		const { container } = renderCut();
+		loadVideo(container);
+		const end = sectionInput(container, "Section end in seconds");
+
+		fireEvent.change(end, { target: { value: "4,2" } });
+		fireEvent.blur(end);
+
+		expect(end.value).toBe("4.2");
+		expect(selectedText(container)).toBe("4.2s selected");
+	});
+
+	it("clamps a typed end beyond the duration back to the video length", () => {
+		const { container } = renderCut();
+		loadVideo(container);
+		setThumbValue(container, 0, 0.1);
+		const end = sectionInput(container, "Section end in seconds");
+
+		fireEvent.change(end, { target: { value: "100" } });
+		fireEvent.blur(end);
+
+		expect(end.value).toBe("6.0");
+		expect(selectedText(container)).toBe("5.9s selected");
+	});
+
+	it("clamps a typed start past the section end down to one step before it", () => {
+		const { container } = renderCut();
+		loadVideo(container);
+		setThumbValue(container, 1, 3);
+		const start = sectionInput(container, "Section start in seconds");
+
+		fireEvent.change(start, { target: { value: "5.5" } });
+		fireEvent.blur(start);
+
+		expect(start.value).toBe("2.9");
+		expect(selectedText(container)).toBe("0.1s selected");
+	});
+
+	it("reverts an unparseable section input to the committed value", () => {
+		const { container } = renderCut();
+		loadVideo(container);
+		setThumbValue(container, 0, 0.1);
+		const start = sectionInput(container, "Section start in seconds");
+
+		fireEvent.change(start, { target: { value: "not a number" } });
+		fireEvent.blur(start);
+
+		expect(start.value).toBe("0.1");
+		expect(selectedText(container)).toBe("5.9s selected");
+		expect(getButton(/Keep Section/).disabled).toBe(false);
+	});
+
+	it("reflects slider changes back into the section inputs", () => {
+		const { container } = renderCut();
+		loadVideo(container);
+
+		setThumbValue(container, 0, 0.2);
+		setThumbValue(container, 1, 5.7);
+
+		expect(sectionInput(container, "Section start in seconds").value).toBe("0.2");
+		expect(sectionInput(container, "Section end in seconds").value).toBe("5.7");
 	});
 });

@@ -47,6 +47,7 @@ import {
 	CarouselPrevious,
 	type CarouselApi,
 } from "@/components/ui/carousel";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
@@ -952,6 +953,11 @@ export function formatSectionSeconds(seconds: number): string {
 	return `${seconds.toFixed(1)}s`;
 }
 
+// Renders seconds for the section inputs: one decimal, without a unit suffix.
+export function formatInputSeconds(seconds: number): string {
+	return (Math.round(seconds * 10) / 10).toFixed(1);
+}
+
 export function VideoCutPreview({
 	username,
 	file,
@@ -970,6 +976,9 @@ export function VideoCutPreview({
 	const videoRef = useRef<HTMLVideoElement | null>(null);
 	const [duration, setDuration] = useState<number | null>(null);
 	const [section, setSection] = useState<[number, number]>([0, 0]);
+	// Drafts hold in-progress typing for the section inputs; null means "show the section value".
+	const [startDraft, setStartDraft] = useState<string | null>(null);
+	const [endDraft, setEndDraft] = useState<string | null>(null);
 
 	const [prevFile, setPrevFile] = useState(file);
 	const [prevCacheBuster, setPrevCacheBuster] = useState(cacheBuster);
@@ -980,6 +989,8 @@ export function VideoCutPreview({
 		setPrevCacheBuster(cacheBuster);
 		setDuration(null);
 		setSection([0, 0]);
+		setStartDraft(null);
+		setEndDraft(null);
 	}
 
 	const selectionReady = duration !== null && section[1] - section[0] >= VIDEO_CUT_STEP;
@@ -996,6 +1007,22 @@ export function VideoCutPreview({
 		setSection([0, videoDuration]);
 	}, []);
 
+	const updateSection = useCallback(
+		(next: [number, number]) => {
+			// Scrub the preview to the edge of the section that just moved.
+			const video = videoRef.current;
+			if (video) {
+				if (next[0] !== section[0]) {
+					video.currentTime = next[0];
+				} else if (next[1] !== section[1]) {
+					video.currentTime = Math.max(next[0], next[1] - VIDEO_CUT_STEP);
+				}
+			}
+			setSection(next);
+		},
+		[section],
+	);
+
 	const handleSectionChange = useCallback(
 		(value: number | readonly number[]) => {
 			if (duration === null || !Array.isArray(value) || value.length !== 2) {
@@ -1005,19 +1032,41 @@ export function VideoCutPreview({
 			if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
 				return;
 			}
-			// Scrub the preview to the edge of the section that just moved.
-			const video = videoRef.current;
-			if (video) {
-				if (start !== section[0]) {
-					video.currentTime = start;
-				} else if (end !== section[1]) {
-					video.currentTime = Math.max(start, end - VIDEO_CUT_STEP);
-				}
-			}
-			setSection([start, end]);
+			setStartDraft(null);
+			setEndDraft(null);
+			updateSection([start, end]);
 		},
-		[duration, section],
+		[duration, updateSection],
 	);
+
+	// Commits a section input on blur or Enter: parses the decimal (allowing a
+	// comma separator), clamps it against the other edge and the video duration,
+	// and reverts to the section value when unusable.
+	const commitStartDraft = useCallback(() => {
+		setStartDraft(null);
+		if (startDraft === null || duration === null) {
+			return;
+		}
+		const parsed = Number.parseFloat(startDraft.replace(",", "."));
+		if (!Number.isFinite(parsed)) {
+			return;
+		}
+		const clamped = Math.min(Math.max(parsed, 0), Math.max(0, section[1] - VIDEO_CUT_STEP));
+		updateSection([clamped, section[1]]);
+	}, [startDraft, duration, section, updateSection]);
+
+	const commitEndDraft = useCallback(() => {
+		setEndDraft(null);
+		if (endDraft === null || duration === null) {
+			return;
+		}
+		const parsed = Number.parseFloat(endDraft.replace(",", "."));
+		if (!Number.isFinite(parsed)) {
+			return;
+		}
+		const clamped = Math.min(Math.max(parsed, section[0] + VIDEO_CUT_STEP), duration);
+		updateSection([section[0], clamped]);
+	}, [endDraft, duration, section, updateSection]);
 
 	const handleTimeUpdate = useCallback(
 		(event: SyntheticEvent<HTMLVideoElement>) => {
@@ -1093,7 +1142,8 @@ export function VideoCutPreview({
 					onLoadedMetadata={handleLoadedMetadata}
 					onTimeUpdate={handleTimeUpdate}
 					preload="metadata"
-					className="max-h-[50vh] w-auto rounded-xl"
+					// Give the preview everything the sheet has left above the timeline chrome.
+					className="max-h-[calc(90vh-15rem)] w-auto rounded-xl"
 					controls
 					muted
 					loop
@@ -1111,9 +1161,38 @@ export function VideoCutPreview({
 					/>
 				)}
 				{duration !== null && (
-					<div className="section-readout text-sm text-muted-foreground">
-						{formatSectionSeconds(section[0])} – {formatSectionSeconds(section[1])} ·{" "}
-						{formatSectionSeconds(section[1] - section[0])} selected
+					<div className="section-readout flex w-full max-w-xl items-center justify-center gap-2 text-sm text-muted-foreground">
+						<Input
+							aria-label="Section start in seconds"
+							className="h-7 w-16 text-center"
+							inputMode="decimal"
+							value={startDraft ?? formatInputSeconds(section[0])}
+							onChange={(event) => setStartDraft(event.target.value)}
+							onBlur={commitStartDraft}
+							onKeyDown={(event) => {
+								if (event.key === "Enter") {
+									commitStartDraft();
+								}
+							}}
+							disabled={pending}
+						/>
+						<span aria-hidden="true">–</span>
+						<Input
+							aria-label="Section end in seconds"
+							className="h-7 w-16 text-center"
+							inputMode="decimal"
+							value={endDraft ?? formatInputSeconds(section[1])}
+							onChange={(event) => setEndDraft(event.target.value)}
+							onBlur={commitEndDraft}
+							onKeyDown={(event) => {
+								if (event.key === "Enter") {
+									commitEndDraft();
+								}
+							}}
+							disabled={pending}
+						/>
+						<span aria-hidden="true">·</span>
+						<span>{formatSectionSeconds(section[1] - section[0])} selected</span>
 					</div>
 				)}
 			</div>
