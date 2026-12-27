@@ -172,6 +172,14 @@ message RotateFileRequest {
   int32 amount = 2;
 }
 
+message VideoSectionRequest {
+  FileSubRequest file_request = 1;
+  // Seconds from the beginning of the video.
+  double start = 2;
+  // Seconds from the beginning of the video; must be greater than start.
+  double end = 3;
+}
+
 message ResolveShareURLRequest {
   string url = 1;
 }
@@ -217,6 +225,8 @@ service RakerServer {
 
   rpc CropFile(CropFileRequest) returns (google.protobuf.Empty);
   rpc RotateFile(RotateFileRequest) returns (google.protobuf.Empty);
+  rpc TrimVideo(VideoSectionRequest) returns (google.protobuf.Empty);
+  rpc CutOutVideo(VideoSectionRequest) returns (google.protobuf.Empty);
   rpc DuplicateFile(FileSubRequest) returns (FileSubRequest);
 
   rpc ResolveShareURL(ResolveShareURLRequest) returns (ResolveShareURLResponse);

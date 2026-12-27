@@ -108,6 +108,10 @@ const (
 	RakerServerCropFileProcedure = "/raker.v1.RakerServer/CropFile"
 	// RakerServerRotateFileProcedure is the fully-qualified name of the RakerServer's RotateFile RPC.
 	RakerServerRotateFileProcedure = "/raker.v1.RakerServer/RotateFile"
+	// RakerServerTrimVideoProcedure is the fully-qualified name of the RakerServer's TrimVideo RPC.
+	RakerServerTrimVideoProcedure = "/raker.v1.RakerServer/TrimVideo"
+	// RakerServerCutOutVideoProcedure is the fully-qualified name of the RakerServer's CutOutVideo RPC.
+	RakerServerCutOutVideoProcedure = "/raker.v1.RakerServer/CutOutVideo"
 	// RakerServerDuplicateFileProcedure is the fully-qualified name of the RakerServer's DuplicateFile
 	// RPC.
 	RakerServerDuplicateFileProcedure = "/raker.v1.RakerServer/DuplicateFile"
@@ -145,6 +149,8 @@ type RakerServerClient interface {
 	SearchHistoryOwners(context.Context, *v1.HistoryOwnersRequest) (*v1.HistoryOwnersResponse, error)
 	CropFile(context.Context, *v1.CropFileRequest) (*emptypb.Empty, error)
 	RotateFile(context.Context, *v1.RotateFileRequest) (*emptypb.Empty, error)
+	TrimVideo(context.Context, *v1.VideoSectionRequest) (*emptypb.Empty, error)
+	CutOutVideo(context.Context, *v1.VideoSectionRequest) (*emptypb.Empty, error)
 	DuplicateFile(context.Context, *v1.FileSubRequest) (*v1.FileSubRequest, error)
 	ResolveShareURL(context.Context, *v1.ResolveShareURLRequest) (*v1.ResolveShareURLResponse, error)
 }
@@ -322,6 +328,18 @@ func NewRakerServerClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(rakerServerMethods.ByName("RotateFile")),
 			connect.WithClientOptions(opts...),
 		),
+		trimVideo: connect.NewClient[v1.VideoSectionRequest, emptypb.Empty](
+			httpClient,
+			baseURL+RakerServerTrimVideoProcedure,
+			connect.WithSchema(rakerServerMethods.ByName("TrimVideo")),
+			connect.WithClientOptions(opts...),
+		),
+		cutOutVideo: connect.NewClient[v1.VideoSectionRequest, emptypb.Empty](
+			httpClient,
+			baseURL+RakerServerCutOutVideoProcedure,
+			connect.WithSchema(rakerServerMethods.ByName("CutOutVideo")),
+			connect.WithClientOptions(opts...),
+		),
 		duplicateFile: connect.NewClient[v1.FileSubRequest, v1.FileSubRequest](
 			httpClient,
 			baseURL+RakerServerDuplicateFileProcedure,
@@ -366,6 +384,8 @@ type rakerServerClient struct {
 	searchHistoryOwners *connect.Client[v1.HistoryOwnersRequest, v1.HistoryOwnersResponse]
 	cropFile            *connect.Client[v1.CropFileRequest, emptypb.Empty]
 	rotateFile          *connect.Client[v1.RotateFileRequest, emptypb.Empty]
+	trimVideo           *connect.Client[v1.VideoSectionRequest, emptypb.Empty]
+	cutOutVideo         *connect.Client[v1.VideoSectionRequest, emptypb.Empty]
 	duplicateFile       *connect.Client[v1.FileSubRequest, v1.FileSubRequest]
 	resolveShareURL     *connect.Client[v1.ResolveShareURLRequest, v1.ResolveShareURLResponse]
 }
@@ -613,6 +633,24 @@ func (c *rakerServerClient) RotateFile(ctx context.Context, req *v1.RotateFileRe
 	return nil, err
 }
 
+// TrimVideo calls raker.v1.RakerServer.TrimVideo.
+func (c *rakerServerClient) TrimVideo(ctx context.Context, req *v1.VideoSectionRequest) (*emptypb.Empty, error) {
+	response, err := c.trimVideo.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// CutOutVideo calls raker.v1.RakerServer.CutOutVideo.
+func (c *rakerServerClient) CutOutVideo(ctx context.Context, req *v1.VideoSectionRequest) (*emptypb.Empty, error) {
+	response, err := c.cutOutVideo.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // DuplicateFile calls raker.v1.RakerServer.DuplicateFile.
 func (c *rakerServerClient) DuplicateFile(ctx context.Context, req *v1.FileSubRequest) (*v1.FileSubRequest, error) {
 	response, err := c.duplicateFile.CallUnary(ctx, connect.NewRequest(req))
@@ -660,6 +698,8 @@ type RakerServerHandler interface {
 	SearchHistoryOwners(context.Context, *v1.HistoryOwnersRequest) (*v1.HistoryOwnersResponse, error)
 	CropFile(context.Context, *v1.CropFileRequest) (*emptypb.Empty, error)
 	RotateFile(context.Context, *v1.RotateFileRequest) (*emptypb.Empty, error)
+	TrimVideo(context.Context, *v1.VideoSectionRequest) (*emptypb.Empty, error)
+	CutOutVideo(context.Context, *v1.VideoSectionRequest) (*emptypb.Empty, error)
 	DuplicateFile(context.Context, *v1.FileSubRequest) (*v1.FileSubRequest, error)
 	ResolveShareURL(context.Context, *v1.ResolveShareURLRequest) (*v1.ResolveShareURLResponse, error)
 }
@@ -833,6 +873,18 @@ func NewRakerServerHandler(svc RakerServerHandler, opts ...connect.HandlerOption
 		connect.WithSchema(rakerServerMethods.ByName("RotateFile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	rakerServerTrimVideoHandler := connect.NewUnaryHandlerSimple(
+		RakerServerTrimVideoProcedure,
+		svc.TrimVideo,
+		connect.WithSchema(rakerServerMethods.ByName("TrimVideo")),
+		connect.WithHandlerOptions(opts...),
+	)
+	rakerServerCutOutVideoHandler := connect.NewUnaryHandlerSimple(
+		RakerServerCutOutVideoProcedure,
+		svc.CutOutVideo,
+		connect.WithSchema(rakerServerMethods.ByName("CutOutVideo")),
+		connect.WithHandlerOptions(opts...),
+	)
 	rakerServerDuplicateFileHandler := connect.NewUnaryHandlerSimple(
 		RakerServerDuplicateFileProcedure,
 		svc.DuplicateFile,
@@ -901,6 +953,10 @@ func NewRakerServerHandler(svc RakerServerHandler, opts ...connect.HandlerOption
 			rakerServerCropFileHandler.ServeHTTP(w, r)
 		case RakerServerRotateFileProcedure:
 			rakerServerRotateFileHandler.ServeHTTP(w, r)
+		case RakerServerTrimVideoProcedure:
+			rakerServerTrimVideoHandler.ServeHTTP(w, r)
+		case RakerServerCutOutVideoProcedure:
+			rakerServerCutOutVideoHandler.ServeHTTP(w, r)
 		case RakerServerDuplicateFileProcedure:
 			rakerServerDuplicateFileHandler.ServeHTTP(w, r)
 		case RakerServerResolveShareURLProcedure:
@@ -1020,6 +1076,14 @@ func (UnimplementedRakerServerHandler) CropFile(context.Context, *v1.CropFileReq
 
 func (UnimplementedRakerServerHandler) RotateFile(context.Context, *v1.RotateFileRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raker.v1.RakerServer.RotateFile is not implemented"))
+}
+
+func (UnimplementedRakerServerHandler) TrimVideo(context.Context, *v1.VideoSectionRequest) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raker.v1.RakerServer.TrimVideo is not implemented"))
+}
+
+func (UnimplementedRakerServerHandler) CutOutVideo(context.Context, *v1.VideoSectionRequest) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("raker.v1.RakerServer.CutOutVideo is not implemented"))
 }
 
 func (UnimplementedRakerServerHandler) DuplicateFile(context.Context, *v1.FileSubRequest) (*v1.FileSubRequest, error) {

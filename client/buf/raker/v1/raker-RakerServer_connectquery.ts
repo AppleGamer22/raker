@@ -140,6 +140,16 @@ export const cropFile = RakerServer.method.cropFile;
 export const rotateFile = RakerServer.method.rotateFile;
 
 /**
+ * @generated from rpc raker.v1.RakerServer.TrimVideo
+ */
+export const trimVideo = RakerServer.method.trimVideo;
+
+/**
+ * @generated from rpc raker.v1.RakerServer.CutOutVideo
+ */
+export const cutOutVideo = RakerServer.method.cutOutVideo;
+
+/**
  * @generated from rpc raker.v1.RakerServer.DuplicateFile
  */
 export const duplicateFile = RakerServer.method.duplicateFile;
