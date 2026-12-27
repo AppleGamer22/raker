@@ -257,6 +257,8 @@ describe("VideoCutPreview", () => {
 	});
 
 	it("stays open when the server rejects the cut", async () => {
+		// Toaster.error logs the failure; silence it like the other suites do.
+		const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 		const { container, cutOutSpy, onCutChange } = renderCut();
 		cutOutSpy.mockImplementation(() => Promise.reject(new Error("rejected")));
 		loadVideo(container);
@@ -268,6 +270,8 @@ describe("VideoCutPreview", () => {
 			expect(cutOutSpy).toHaveBeenCalled();
 		});
 		expect(onCutChange).not.toHaveBeenCalled();
+		// The rejection surfaced through the toast path instead of closing the editor.
+		expect(consoleErrorSpy).toHaveBeenCalled();
 	});
 
 	it("commits a typed start on blur, scrubs to it, and sends it", async () => {
