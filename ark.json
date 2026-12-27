@@ -5,12 +5,12 @@
 		"config": "./client/lib/arktype-config.ts",
 		"prune": false,
 		"members": {
-			"expression": false,
-			"description": false,
-			"json": false,
-			"toJSON": false,
-			"toJsonSchema": false,
-			"~standard.jsonSchema": false
+			"expression": true,
+			"description": true,
+			"json": true,
+			"toJSON": true,
+			"toJsonSchema": true,
+			"~standard.jsonSchema": true
 		}
 	}
 }
