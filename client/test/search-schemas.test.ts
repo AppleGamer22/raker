@@ -335,6 +335,7 @@ describe("history form schema", () => {
 	const baseForm = {
 		types: [PostType.Instagram],
 		exclusive: false,
+		onlyVideo: false,
 		categories: ["travel"],
 		ownersSearchValue: [{ owner: "alice", type: -1 }],
 	};

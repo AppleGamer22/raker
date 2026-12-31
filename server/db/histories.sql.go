@@ -244,6 +244,14 @@ WHERE
 	AND (NOT $10::boolean
 		OR ($10::boolean
 			AND coordinates IS NOT NULL))
+	AND (NOT $11::boolean
+		OR EXISTS (
+			SELECT
+				1
+			FROM
+				unnest(files) AS file
+			WHERE
+				file ~* '\.(mp4|webm)$'))
 `
 
 type HistoryCountParams struct {
@@ -257,6 +265,7 @@ type HistoryCountParams struct {
 	ToDate              sql.NullTime `json:"to_date"`
 	Username            string       `json:"username"`
 	OnlyWithCoordinates bool         `json:"only_with_coordinates"`
+	OnlyVideo           bool         `json:"only_video"`
 }
 
 func (q *Queries) HistoryCount(ctx context.Context, arg HistoryCountParams) (int64, error) {
@@ -271,6 +280,7 @@ func (q *Queries) HistoryCount(ctx context.Context, arg HistoryCountParams) (int
 		arg.ToDate,
 		arg.Username,
 		arg.OnlyWithCoordinates,
+		arg.OnlyVideo,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -437,14 +447,22 @@ WHERE
 	AND (NOT $10::boolean
 		OR ($10::boolean
 			AND coordinates IS NOT NULL))
+	AND (NOT $11::boolean
+		OR EXISTS (
+			SELECT
+				1
+			FROM
+				unnest(files) AS file
+			WHERE
+				file ~* '\.(mp4|webm)$'))
 ORDER BY
 	post_date DESC
 LIMIT CASE WHEN NOT $10::boolean THEN
-	$12::int
+	$13::int
 ELSE
 	NULL
 END OFFSET CASE WHEN NOT $10::boolean THEN
-	$11::int
+	$12::int
 ELSE
 	0
 END
@@ -461,6 +479,7 @@ type HistoryGetPageParams struct {
 	ToDate              sql.NullTime `json:"to_date"`
 	Username            string       `json:"username"`
 	OnlyWithCoordinates bool         `json:"only_with_coordinates"`
+	OnlyVideo           bool         `json:"only_video"`
 	Page                int32        `json:"page"`
 	PageSize            int32        `json:"page_size"`
 }
@@ -479,6 +498,7 @@ func (q *Queries) HistoryGetPage(ctx context.Context, arg HistoryGetPageParams) 
 		arg.ToDate,
 		arg.Username,
 		arg.OnlyWithCoordinates,
+		arg.OnlyVideo,
 		arg.Page,
 		arg.PageSize,
 	)
@@ -541,6 +561,14 @@ WHERE
 	AND (NOT $10::boolean
 		OR ($10::boolean
 			AND coordinates IS NOT NULL))
+	AND (NOT $11::boolean
+		OR EXISTS (
+			SELECT
+				1
+			FROM
+				unnest(files) AS file
+			WHERE
+				file ~* '\.(mp4|webm)$'))
 `
 
 type HistoryOwnersParams struct {
@@ -554,6 +582,7 @@ type HistoryOwnersParams struct {
 	ToDate              sql.NullTime `json:"to_date"`
 	Username            string       `json:"username"`
 	OnlyWithCoordinates bool         `json:"only_with_coordinates"`
+	OnlyVideo           bool         `json:"only_video"`
 }
 
 type HistoryOwnersRow struct {
@@ -573,6 +602,7 @@ func (q *Queries) HistoryOwners(ctx context.Context, arg HistoryOwnersParams) ([
 		arg.ToDate,
 		arg.Username,
 		arg.OnlyWithCoordinates,
+		arg.OnlyVideo,
 	)
 	if err != nil {
 		return nil, err

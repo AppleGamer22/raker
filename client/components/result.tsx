@@ -221,6 +221,7 @@ export function PostOwnerContextMenuContent({
 						search={{
 							categories,
 							exclusive,
+							onlyVideo: false,
 							page: 1n,
 							owners: [{ owner: result.postOwner, type: -1 }],
 							types: defaultPostTypes,
@@ -392,6 +393,7 @@ export function ResultHeader({
 					search={{
 						categories,
 						exclusive,
+						onlyVideo: false,
 						page: 1n,
 						owners: [],
 						types: [result.postType],

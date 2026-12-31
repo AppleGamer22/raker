@@ -27,7 +27,7 @@ func ffmpegOrSkip(t *testing.T) {
 	}
 }
 
-// newTestVideo writes a synthetic MP4 (or MPEG-TS for .ts file names) with an optional audio track.
+// newTestVideo writes a synthetic MP4 with an optional audio track.
 func newTestVideo(t *testing.T, root, username string, postType db.PostType, owner, fileName string, seconds int, withAudio bool) string {
 	t.Helper()
 	ffmpegOrSkip(t)
@@ -93,17 +93,6 @@ func TestStorageHandler_TrimVideo(t *testing.T) {
 		fullPath := newTestVideo(t, root, "alice", postType, "own", "clip.mp4", testVideoSeconds, false)
 
 		err := handler.TrimVideo(user, postType, "own", "clip.mp4", 2, 4)
-		assert.NoError(t, err)
-
-		assert.InDelta(t, 2, probeSeconds(t, fullPath), 0.3)
-	})
-
-	t.Run("TrimsMPEGTSStream", func(t *testing.T) {
-		root := t.TempDir()
-		handler := newStorageHandlerForTest(t, root, false)
-		fullPath := newTestVideo(t, root, "alice", postType, "own", "clip.ts", testVideoSeconds, true)
-
-		err := handler.TrimVideo(user, postType, "own", "clip.ts", 1, 3)
 		assert.NoError(t, err)
 
 		assert.InDelta(t, 2, probeSeconds(t, fullPath), 0.3)

@@ -151,6 +151,7 @@ func (server *RakerServer) SearchHistory(ctx context.Context, request *v1.Histor
 			PostOwners:          request.Owners,
 			Username:            user.Username,
 			OnlyWithCoordinates: request.OnlyWithCoordinates,
+			OnlyVideo:           request.OnlyVideo,
 			FromDate:            Timestamp2NullTime(request.FromDate),
 			ToDate:              Timestamp2NullTime(request.ToDate),
 		})
@@ -183,6 +184,7 @@ func (server *RakerServer) SearchHistory(ctx context.Context, request *v1.Histor
 		Page:                int32((page - 1) * int64(request.PageSize)),
 		PageSize:            30,
 		OnlyWithCoordinates: request.OnlyWithCoordinates,
+		OnlyVideo:           request.OnlyVideo,
 		FromDate:            Timestamp2NullTime(request.FromDate),
 		ToDate:              Timestamp2NullTime(request.ToDate),
 	})
@@ -228,6 +230,7 @@ func (server *RakerServer) SearchHistoryOwners(ctx context.Context, request *v1.
 		PostOwner:           request.Owner,
 		Username:            user.Username,
 		OnlyWithCoordinates: request.OnlyWithCoordinates,
+		OnlyVideo:           request.OnlyVideo,
 		FromDate:            Timestamp2NullTime(request.FromDate),
 		ToDate:              Timestamp2NullTime(request.ToDate),
 	})

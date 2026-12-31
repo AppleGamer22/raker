@@ -237,6 +237,7 @@ export function Menu({
                       search={{
                         categories: isCategoriesPending ? [] : categories,
                         exclusive: false,
+                        onlyVideo: false,
                         owners: [],
                         types: defaultPostTypes,
                         page: 1n,
@@ -262,6 +263,7 @@ export function Menu({
                       search={{
                         categories: isCategoriesPending ? [] : categories,
                         exclusive: false,
+                        onlyVideo: false,
                         owners: [],
                         types: defaultPostTypes,
                         page: 1n,

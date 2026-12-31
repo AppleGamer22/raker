@@ -36,6 +36,7 @@ export type OwnerPostType = {
 export type OwnerSearchQueryContext = {
 	categories: string[];
 	exclusive: boolean;
+	onlyVideo?: boolean;
 	types: PostType[];
 	dates?: DateRange;
 	onlyWithCoordinates?: boolean;
@@ -81,6 +82,7 @@ function useOwnerSearch({ getQueryContext, demo }: { getQueryContext: () => Owne
 				const { owners } = await ownersMutation.mutateAsync({
 					categories: context.categories,
 					exclusive: context.exclusive,
+					onlyVideo: context.onlyVideo ?? false,
 					types: context.types,
 					owner: ownerSearchQuery,
 					onlyWithCoordinates: context.onlyWithCoordinates ?? false,

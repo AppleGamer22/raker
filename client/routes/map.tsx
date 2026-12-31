@@ -47,6 +47,7 @@ const satelliteLabelsTiles = [
 export const mapSearchSchema = z.object({
 	types: z.array(z.enum(PostType)).catch(historySearchDefaults.types),
 	exclusive: z.boolean().catch(historySearchDefaults.exclusive),
+	onlyVideo: z.boolean().catch(historySearchDefaults.onlyVideo),
 	categories: z.array(z.string()).catch(historySearchDefaults.categories),
 	page: z.coerce.bigint().min(1n).catch(historySearchDefaults.page),
 	from: z.coerce.date().optional().catch(undefined),
@@ -90,7 +91,7 @@ function CleanLayer(props: ComponentProps<typeof Layer>) {
 }
 
 function MapSearch() {
-	const { types, exclusive, categories, owners, page, from, to } = Route.useSearch();
+	const { types, exclusive, onlyVideo, categories, owners, page, from, to } = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
 	const { username } = useUser();
 	const { computedTheme } = useTheme();
@@ -366,19 +367,21 @@ function MapSearch() {
 				categories={categories}
 				availablePostTypes={[PostType.VSCO]}
 				exclusive={exclusive}
+				onlyVideo={onlyVideo}
 				types={types}
 				currentPage={page}
 				dates={{ from, to }}
 				setHistories={setHistories}
 				setTotalCount={setTotalCount}
 				setHistorySearchPending={setIsSearching}
-				onSearchSubmit={async ({ categories, exclusive, ownersSearchValue, types, page, dates }) => {
+				onSearchSubmit={async ({ categories, exclusive, onlyVideo, ownersSearchValue, types, page, dates }) => {
 					// A new search replaces the results the selection was built from.
 					closeDetails();
 					await navigate({
 						search: {
 							types,
 							exclusive,
+							onlyVideo,
 							categories,
 							page,
 							from: dates.from,

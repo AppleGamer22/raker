@@ -930,6 +930,7 @@ type HistoryOwnersRequest struct {
 	FromDate            *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=from_date,json=fromDate,proto3,oneof" json:"from_date,omitempty"`
 	ToDate              *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=to_date,json=toDate,proto3,oneof" json:"to_date,omitempty"`
 	Demo                bool                   `protobuf:"varint,10,opt,name=demo,proto3" json:"demo,omitempty"`
+	OnlyVideo           bool                   `protobuf:"varint,11,opt,name=only_video,json=onlyVideo,proto3" json:"only_video,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1034,6 +1035,13 @@ func (x *HistoryOwnersRequest) GetDemo() bool {
 	return false
 }
 
+func (x *HistoryOwnersRequest) GetOnlyVideo() bool {
+	if x != nil {
+		return x.OnlyVideo
+	}
+	return false
+}
+
 type HistoryRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	OnlyWithCoordinates bool                   `protobuf:"varint,1,opt,name=only_with_coordinates,json=onlyWithCoordinates,proto3" json:"only_with_coordinates,omitempty"`
@@ -1046,6 +1054,7 @@ type HistoryRequest struct {
 	FromDate            *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=from_date,json=fromDate,proto3,oneof" json:"from_date,omitempty"`
 	ToDate              *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=to_date,json=toDate,proto3,oneof" json:"to_date,omitempty"`
 	Demo                bool                   `protobuf:"varint,10,opt,name=demo,proto3" json:"demo,omitempty"`
+	OnlyVideo           bool                   `protobuf:"varint,11,opt,name=only_video,json=onlyVideo,proto3" json:"only_video,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1146,6 +1155,13 @@ func (x *HistoryRequest) GetToDate() *timestamppb.Timestamp {
 func (x *HistoryRequest) GetDemo() bool {
 	if x != nil {
 		return x.Demo
+	}
+	return false
+}
+
+func (x *HistoryRequest) GetOnlyVideo() bool {
+	if x != nil {
+		return x.OnlyVideo
 	}
 	return false
 }
@@ -1771,7 +1787,7 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\x04type\x18\x01 \x01(\x0e2\x12.raker.v1.PostTypeR\x04type\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x12\n" +
 	"\x04post\x18\x03 \x01(\tR\x04post\x12\x12\n" +
-	"\x04demo\x18\x04 \x01(\bR\x04demo\"\x9f\x03\n" +
+	"\x04demo\x18\x04 \x01(\bR\x04demo\"\xbe\x03\n" +
 	"\x14HistoryOwnersRequest\x122\n" +
 	"\x15only_with_coordinates\x18\x01 \x01(\bR\x13onlyWithCoordinates\x12\x1c\n" +
 	"\texclusive\x18\x02 \x01(\bR\texclusive\x12\x14\n" +
@@ -1785,11 +1801,13 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\tfrom_date\x18\b \x01(\v2\x1a.google.protobuf.TimestampH\x00R\bfromDate\x88\x01\x01\x128\n" +
 	"\ato_date\x18\t \x01(\v2\x1a.google.protobuf.TimestampH\x01R\x06toDate\x88\x01\x01\x12\x12\n" +
 	"\x04demo\x18\n" +
-	" \x01(\bR\x04demoB\f\n" +
+	" \x01(\bR\x04demo\x12\x1d\n" +
+	"\n" +
+	"only_video\x18\v \x01(\bR\tonlyVideoB\f\n" +
 	"\n" +
 	"_from_dateB\n" +
 	"\n" +
-	"\b_to_date\"\x9b\x03\n" +
+	"\b_to_date\"\xba\x03\n" +
 	"\x0eHistoryRequest\x122\n" +
 	"\x15only_with_coordinates\x18\x01 \x01(\bR\x13onlyWithCoordinates\x12\x1c\n" +
 	"\texclusive\x18\x02 \x01(\bR\texclusive\x12\x12\n" +
@@ -1803,7 +1821,9 @@ const file_raker_v1_raker_proto_rawDesc = "" +
 	"\tfrom_date\x18\b \x01(\v2\x1a.google.protobuf.TimestampH\x00R\bfromDate\x88\x01\x01\x128\n" +
 	"\ato_date\x18\t \x01(\v2\x1a.google.protobuf.TimestampH\x01R\x06toDate\x88\x01\x01\x12\x12\n" +
 	"\x04demo\x18\n" +
-	" \x01(\bR\x04demoB\f\n" +
+	" \x01(\bR\x04demo\x12\x1d\n" +
+	"\n" +
+	"only_video\x18\v \x01(\bR\tonlyVideoB\f\n" +
 	"\n" +
 	"_from_dateB\n" +
 	"\n" +

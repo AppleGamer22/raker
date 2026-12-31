@@ -1298,7 +1298,7 @@ func TestRotateFile(t *testing.T) {
 		server.NewStorageHandler(root, false)
 		ctx := context.WithValue(context.Background(), authenticatedUserKey, db.User{Username: "alice"})
 
-		// .txt matches neither the image regexp nor the .mp4 suffix: nothing happens.
+		// .txt matches neither the image regexp nor the video regexp: nothing happens.
 		_, err := server.RotateFile(ctx, &v1.RotateFileRequest{
 			FileRequest: &v1.FileSubRequest{PostType: v1.PostType_Instagram, PostOwner: "own", Post: "post1", File: "doc.txt"},
 			Amount:      90,

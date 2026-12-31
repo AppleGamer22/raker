@@ -1010,6 +1010,7 @@ func TestSearchHistory(t *testing.T) {
 				nil,                                // to date
 				"alice",                            // username
 				false,                              // only with coordinates
+				false,                              // only video
 			).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(2)))
 
@@ -1033,6 +1034,7 @@ func TestSearchHistory(t *testing.T) {
 				nil,                                // to date
 				"alice",                            // username
 				false,                              // only with coordinates
+				false,                              // only video
 				int64(0),                           // page offset
 				int64(30),                          // page size
 			).
@@ -1068,6 +1070,7 @@ func TestSearchHistory(t *testing.T) {
 				nil,                                // to date
 				"alice",                            // username
 				false,                              // only with coordinates
+				false,                              // only video
 			).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(1)))
 
@@ -1091,6 +1094,7 @@ func TestSearchHistory(t *testing.T) {
 				nil,                                // to date
 				"alice",                            // username
 				false,                              // only with coordinates
+				false,                              // only video
 				int64(0),                           // page offset
 				int64(30),                          // page size
 			).
@@ -1133,6 +1137,7 @@ func TestSearchHistoryOwners(t *testing.T) {
 				nil,                                // to date
 				"alice",                            // username
 				false,                              // only with coordinates
+				false,                              // only video
 			).
 			WillReturnRows(sqlmock.NewRows([]string{"post_owner", "post_type"}).AddRow("bob_ig", "instagram"))
 

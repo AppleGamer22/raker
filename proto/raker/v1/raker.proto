@@ -122,6 +122,7 @@ message HistoryOwnersRequest {
   optional google.protobuf.Timestamp from_date = 8;
   optional google.protobuf.Timestamp to_date = 9;
   bool demo = 10;
+  bool only_video = 11;
 }
 
 message HistoryRequest {
@@ -135,6 +136,7 @@ message HistoryRequest {
   optional google.protobuf.Timestamp from_date = 8;
   optional google.protobuf.Timestamp to_date = 9;
   bool demo = 10;
+  bool only_video = 11;
 }
 
 message HistoryResponse {

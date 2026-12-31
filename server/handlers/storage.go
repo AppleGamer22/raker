@@ -630,6 +630,10 @@ func (handler *storageHandler) RotateImage(user db.User, media db.PostType, owne
 }
 
 func (handler *storageHandler) RotateVideo(user db.User, media db.PostType, owner, fileName string, amount int, args ...string) error {
+	if !videoFileTypeRegexp.MatchString(fileName) {
+		return fmt.Errorf("unsupported video file type: %s", fileName)
+	}
+
 	filePath := path.Join(user.Username, string(media), owner, fileName)
 	mediaPath := path.Join(handler.root, filePath)
 	mediaPath = cleaner.Path(mediaPath)
@@ -720,7 +724,7 @@ func (server *RakerServer) RotateFile(ctx context.Context, request *v1.RotateFil
 			log.Error(err)
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-	case strings.HasSuffix(request.FileRequest.File, ".mp4"):
+	case videoFileTypeRegexp.MatchString(request.FileRequest.File):
 		err := StorageHandler.RotateVideo(user, PostTypePB2DB(request.FileRequest.PostType), request.FileRequest.PostOwner, request.FileRequest.File, int(request.Amount))
 		if err != nil {
 			log.Error(err)

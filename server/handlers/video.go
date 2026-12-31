@@ -21,8 +21,8 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// videoFileTypeRegexp matches the video file extensions raker saves: MP4 files and MPEG-TS streams.
-var videoFileTypeRegexp = regexp.MustCompile(`\.mp4$|\.ts$`)
+// videoFileTypeRegexp matches the video file extensions raker cuts with ffmpeg: MP4 and WebM files.
+var videoFileTypeRegexp = regexp.MustCompile(`\.(mp4|webm)$`)
 
 // videoCutTimeout bounds a single ffmpeg invocation, so a hung encoder cannot hold a per-file lock (and the RPC) forever.
 const videoCutTimeout = 10 * time.Minute

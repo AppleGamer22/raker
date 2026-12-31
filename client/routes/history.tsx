@@ -54,6 +54,7 @@ import { defaultPostTypes, inPWA } from "@/lib/utils";
 
 export const historySearchDefaults = {
 	exclusive: false,
+	onlyVideo: false,
 	categories: [],
 	page: 1n,
 	owners: [],
@@ -63,6 +64,7 @@ export const historySearchDefaults = {
 export const historySearchSchema = z.object({
 	types: z.array(z.enum(PostType)).catch(historySearchDefaults.types),
 	exclusive: z.boolean().catch(historySearchDefaults.exclusive),
+	onlyVideo: z.boolean().catch(historySearchDefaults.onlyVideo),
 	categories: z.array(z.string()).catch(historySearchDefaults.categories),
 	from: z.coerce.date().optional().catch(undefined),
 	to: z.coerce.date().max(new Date()).optional().catch(undefined),
@@ -88,6 +90,7 @@ export const Route = createFileRoute("/history")({
 export const historyFormSchema = z.object({
 	types: z.array(z.enum(PostType)),
 	exclusive: z.boolean(),
+	onlyVideo: z.boolean(),
 	categories: z.array(z.string()),
 	dates: z
 		.object({
@@ -247,6 +250,7 @@ export function HistoryPostCategoryForm({
 	legendBadge,
 	formPrefix,
 	exclusiveField,
+	onlyVideoField,
 	categoriesField,
 	selectionPresetField,
 }: {
@@ -257,6 +261,11 @@ export function HistoryPostCategoryForm({
 	exclusiveField?: {
 		name: string;
 		value: HistoryFormValues["exclusive"];
+		onChange: (checked: boolean) => void;
+	};
+	onlyVideoField?: {
+		name: string;
+		value: HistoryFormValues["onlyVideo"];
 		onChange: (checked: boolean) => void;
 	};
 	categoriesField: {
@@ -302,14 +311,23 @@ export function HistoryPostCategoryForm({
 									</FieldContent>
 								</Field>
 							</FieldLabel>
-							<FieldLabel htmlFor={`${prefix}-category-only-video`} className="max-w-fit">
-								<Field orientation="horizontal">
-									<Switch id={`${prefix}-category-only-video`} />
-									<FieldContent>
-										<FieldTitle>Only Video</FieldTitle>
-									</FieldContent>
-								</Field>
-							</FieldLabel>
+							{onlyVideoField ? (
+								<FieldLabel htmlFor={`${prefix}-category-only-video`} className="max-w-fit">
+									<Field orientation="horizontal">
+										<Switch
+											id={`${prefix}-category-only-video`}
+											name={onlyVideoField.name}
+											checked={onlyVideoField.value}
+											onCheckedChange={(checked) => {
+												onlyVideoField.onChange(checked);
+											}}
+										/>
+										<FieldContent>
+											<FieldTitle>Only Video</FieldTitle>
+										</FieldContent>
+									</Field>
+								</FieldLabel>
+							) : null}
 							{selectionPresetField ? (
 								<ToggleGroup
 									aria-label="Category selection preset"
@@ -487,6 +505,7 @@ export function HistoryCard({
 										search={{
 											categories: [category],
 											exclusive: exclusive,
+											onlyVideo: false,
 											page: 1n,
 											owners: [],
 											from: undefined,
@@ -533,6 +552,7 @@ export function HistoryCard({
 function serializeSearchParams({
 	types,
 	exclusive,
+	onlyVideo,
 	categories,
 	owners,
 	page,
@@ -541,6 +561,7 @@ function serializeSearchParams({
 }: {
 	types: PostType[];
 	exclusive: boolean;
+	onlyVideo: boolean;
 	categories: string[];
 	owners?: OwnerPostType[];
 	page: bigint;
@@ -550,6 +571,7 @@ function serializeSearchParams({
 	return JSON.stringify({
 		types: [...types].sort(),
 		exclusive,
+		onlyVideo,
 		categories: [...categories].sort(),
 		demo,
 		owners: (owners ?? [])
@@ -566,6 +588,7 @@ export function HistorySearchForm({
 	types = defaultPostTypes,
 	availablePostTypes = defaultPostTypes,
 	exclusive = false,
+	onlyVideo = false,
 	onlyWithCoordinates = false,
 	categories = [],
 	currentPage = 1n,
@@ -586,6 +609,7 @@ export function HistorySearchForm({
 	types?: PostType[];
 	availablePostTypes?: PostType[];
 	exclusive?: boolean;
+	onlyVideo?: boolean;
 	categories?: string[];
 	currentPage?: bigint;
 	pageSize?: number;
@@ -607,6 +631,7 @@ export function HistorySearchForm({
 	onSearchSubmit?: (values: {
 		categories: string[];
 		exclusive: boolean;
+		onlyVideo: boolean;
 		ownersSearchValue: OwnerPostType[];
 		types: PostType[];
 		page: bigint;
@@ -615,6 +640,7 @@ export function HistorySearchForm({
 	onResult?: (formValue: {
 		categories: string[];
 		exclusive: boolean;
+		onlyVideo: boolean;
 		ownersSearchValue: OwnerPostType[];
 		types: PostType[];
 		dates: DateRange;
@@ -636,6 +662,7 @@ export function HistorySearchForm({
 	const executeSearch = async (searchParams: {
 		categories: string[];
 		exclusive: boolean;
+		onlyVideo: boolean;
 		types: PostType[];
 		owners: OwnerPostType[];
 		page: bigint;
@@ -649,6 +676,7 @@ export function HistorySearchForm({
 		const key = serializeSearchParams({
 			types: searchParams.types,
 			exclusive: searchParams.exclusive,
+			onlyVideo: searchParams.onlyVideo,
 			categories: searchParams.categories,
 			owners: searchParams.owners,
 			page: searchParams.page,
@@ -663,6 +691,7 @@ export function HistorySearchForm({
 		handleSearchSubmit?.({
 			categories: searchParams.categories,
 			exclusive: searchParams.exclusive,
+			onlyVideo: searchParams.onlyVideo,
 			ownersSearchValue: searchParams.owners,
 			types: searchParams.types,
 			page: searchParams.page,
@@ -676,6 +705,7 @@ export function HistorySearchForm({
 			const { histories, totalCount } = await searchHistoryMutation.mutateAsync({
 				categories: searchParams.categories,
 				exclusive: searchParams.exclusive,
+				onlyVideo: searchParams.onlyVideo,
 				types: searchParams.types,
 				owners: searchParams.owners.map(({ owner }) => owner),
 				page: searchParams.page,
@@ -702,6 +732,7 @@ export function HistorySearchForm({
 		defaultValues: {
 			types: types.filter((type) => availablePostTypes.includes(type)),
 			exclusive,
+			onlyVideo,
 			categories,
 			ownersSearchValue: owners ?? [],
 			dates,
@@ -710,10 +741,11 @@ export function HistorySearchForm({
 			onChange: historyFormSchema,
 			onSubmit: historyFormSchema,
 		},
-		onSubmit: async ({ value: { categories, exclusive, ownersSearchValue, types, dates } }) => {
+		onSubmit: async ({ value: { categories, exclusive, onlyVideo, ownersSearchValue, types, dates } }) => {
 			await executeSearch({
 				categories,
 				exclusive,
+				onlyVideo,
 				types,
 				dates,
 				owners: ownersSearchValue,
@@ -740,6 +772,7 @@ export function HistorySearchForm({
 	const incomingSearchKey = serializeSearchParams({
 		types,
 		exclusive,
+		onlyVideo,
 		categories: defaultSearchCategories,
 		owners,
 		page: currentPage,
@@ -749,6 +782,7 @@ export function HistorySearchForm({
 	const nonOwnerIncomingSearchKey = serializeSearchParams({
 		types,
 		exclusive,
+		onlyVideo,
 		categories: defaultSearchCategories,
 		owners: [],
 		page: currentPage,
@@ -778,6 +812,7 @@ export function HistorySearchForm({
 
 		form.setFieldValue("types", types);
 		form.setFieldValue("exclusive", exclusive);
+		form.setFieldValue("onlyVideo", onlyVideo);
 		form.setFieldValue("categories", defaultSearchCategories);
 		form.setFieldValue("dates", dates);
 		form.setFieldValue("ownersSearchValue", owners ?? []);
@@ -790,6 +825,7 @@ export function HistorySearchForm({
 		executeSearch({
 			categories: defaultSearchCategories,
 			exclusive,
+			onlyVideo,
 			types,
 			owners: owners ?? [],
 			page: currentPage,
@@ -807,7 +843,7 @@ export function HistorySearchForm({
 		>
 			<Collapsible open={isOpen} onOpenChange={setIsOpen}>
 				<form.Subscribe selector={(state) => state.values}>
-					{({ types, exclusive, categories, dates }) => (
+					{({ types, exclusive, onlyVideo, categories, dates }) => (
 						<CollapsibleTrigger className="w-full rounded-md border px-3 py-2 text-left hover:bg-muted/40">
 							<div className="flex flex-wrap items-center gap-2">
 								{dates.from === undefined && dates.to === undefined && <label>All Dates</label>}
@@ -860,6 +896,9 @@ export function HistorySearchForm({
 								<div className="flex flex-wrap items-center gap-2">
 									<Badge variant={exclusive ? "default" : "outline"}>
 										Exclusive: {exclusive ? "On" : "Off"}
+									</Badge>
+									<Badge variant={onlyVideo ? "default" : "outline"}>
+										Only Video: {onlyVideo ? "On" : "Off"}
 									</Badge>
 									{categories.length > 0 ? (
 										availableCategories
@@ -918,55 +957,65 @@ export function HistorySearchForm({
 					{availablePostTypes.length > 1 && availableCategories.length > 1 && <Separator className="my-2" />}
 					<form.Field name="exclusive">
 						{(exclusiveField) => (
-							<form.Field name="categories" mode="array">
-								{(categoriesField) => (
-									<HistoryPostCategoryForm
-										availableCategories={availableCategories}
-										exclusiveField={{
-											name: exclusiveField.name,
-											value: exclusiveField.state.value,
-											onChange: exclusiveField.handleChange,
-										}}
-										selectionPresetField={{
-											value:
-												exclusiveField.state.value && categoriesField.state.value.length === 0
-													? "none"
-													: !exclusiveField.state.value &&
-														  categoriesField.state.value.length ===
-																availableCategories.length &&
-														  availableCategories.every((category) =>
-																categoriesField.state.value.includes(category),
-														  )
-														? "all"
-														: undefined,
-											onChange: (preset) => {
-												if (preset === "all") {
-													form.setFieldValue("exclusive", false);
-													form.setFieldValue("categories", [...availableCategories]);
-												} else {
-													form.setFieldValue("exclusive", true);
-													form.setFieldValue("categories", []);
-												}
-											},
-										}}
-										formPrefix="search"
-										categoriesField={{
-											name: categoriesField.name,
-											value: categoriesField.state.value,
-											onToggleCategory: (category, checked) => {
-												if (checked) {
-													if (!categoriesField.state.value.includes(category)) {
-														categoriesField.pushValue(category);
-													}
-												} else {
-													const index = categoriesField.state.value.indexOf(category);
-													if (index > -1) {
-														categoriesField.removeValue(index);
-													}
-												}
-											},
-										}}
-									/>
+							<form.Field name="onlyVideo">
+								{(onlyVideoField) => (
+									<form.Field name="categories" mode="array">
+										{(categoriesField) => (
+											<HistoryPostCategoryForm
+												availableCategories={availableCategories}
+												exclusiveField={{
+													name: exclusiveField.name,
+													value: exclusiveField.state.value,
+													onChange: exclusiveField.handleChange,
+												}}
+												onlyVideoField={{
+													name: onlyVideoField.name,
+													value: onlyVideoField.state.value,
+													onChange: onlyVideoField.handleChange,
+												}}
+												selectionPresetField={{
+													value:
+														exclusiveField.state.value &&
+														categoriesField.state.value.length === 0
+															? "none"
+															: !exclusiveField.state.value &&
+																  categoriesField.state.value.length ===
+																		availableCategories.length &&
+																  availableCategories.every((category) =>
+																		categoriesField.state.value.includes(category),
+																  )
+																? "all"
+																: undefined,
+													onChange: (preset) => {
+														if (preset === "all") {
+															form.setFieldValue("exclusive", false);
+															form.setFieldValue("categories", [...availableCategories]);
+														} else {
+															form.setFieldValue("exclusive", true);
+															form.setFieldValue("categories", []);
+														}
+													},
+												}}
+												formPrefix="search"
+												categoriesField={{
+													name: categoriesField.name,
+													value: categoriesField.state.value,
+													onToggleCategory: (category, checked) => {
+														if (checked) {
+															if (!categoriesField.state.value.includes(category)) {
+																categoriesField.pushValue(category);
+															}
+														} else {
+															const index = categoriesField.state.value.indexOf(category);
+															if (index > -1) {
+																categoriesField.removeValue(index);
+															}
+														}
+													},
+												}}
+											/>
+										)}
+									</form.Field>
 								)}
 							</form.Field>
 						)}
@@ -983,6 +1032,7 @@ export function HistorySearchForm({
 						getQueryContext={() => ({
 							categories: form.getFieldValue("categories"),
 							exclusive: form.getFieldValue("exclusive"),
+							onlyVideo: form.getFieldValue("onlyVideo"),
 							types: form.getFieldValue("types"),
 							dates: form.getFieldValue("dates"),
 							onlyWithCoordinates,
@@ -1065,7 +1115,7 @@ export function ownerChipsAfterPostOwnerRename(owners: OwnerPostType[], rename: 
 }
 
 function History() {
-	const { types, exclusive, categories, owners, page, from, to } = Route.useSearch();
+	const { types, exclusive, onlyVideo, categories, owners, page, from, to } = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
 	const { username } = useUser();
 	const linkTarget = inPWA() ? undefined : "_blank";
@@ -1121,6 +1171,7 @@ function History() {
 				owners={owners}
 				categories={categories}
 				exclusive={exclusive}
+				onlyVideo={onlyVideo}
 				types={types}
 				currentPage={page}
 				dates={{ from, to }}
@@ -1129,11 +1180,12 @@ function History() {
 				setHistories={setHistories}
 				setTotalCount={setTotalCount}
 				setHistorySearchPending={setIsSearching}
-				onSearchSubmit={async ({ categories, exclusive, ownersSearchValue, types, page, dates }) => {
+				onSearchSubmit={async ({ categories, exclusive, onlyVideo, ownersSearchValue, types, page, dates }) => {
 					await navigate({
 						search: {
 							types,
 							exclusive,
+							onlyVideo,
 							categories,
 							page,
 							from: dates.from,

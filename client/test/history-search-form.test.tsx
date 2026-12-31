@@ -131,6 +131,10 @@ function filterDataset(dataset: ScrapeResponse[], req: HistoryRequest): ScrapeRe
 			return false;
 		}
 
+		if (req.onlyVideo && !item.files.some((file) => /\.(mp4|webm)$/i.test(file))) {
+			return false;
+		}
+
 		if (item.postDate) {
 			const itemDate = timestampDate(item.postDate);
 			if (from && itemDate < from) {

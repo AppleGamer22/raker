@@ -234,6 +234,14 @@ WHERE
 	AND (NOT sqlc.arg(only_with_coordinates)::boolean
 		OR (sqlc.arg(only_with_coordinates)::boolean
 			AND coordinates IS NOT NULL))
+	AND (NOT sqlc.arg(only_video)::boolean
+		OR EXISTS (
+			SELECT
+				1
+			FROM
+				unnest(files) AS file
+			WHERE
+				file ~* '\.(mp4|webm)$'))
 ORDER BY
 	post_date DESC
 LIMIT CASE WHEN NOT sqlc.arg(only_with_coordinates)::boolean THEN
@@ -275,7 +283,15 @@ WHERE
 	AND username = sqlc.arg(username)::text
 	AND (NOT sqlc.arg(only_with_coordinates)::boolean
 		OR (sqlc.arg(only_with_coordinates)::boolean
-			AND coordinates IS NOT NULL));
+			AND coordinates IS NOT NULL))
+	AND (NOT sqlc.arg(only_video)::boolean
+		OR EXISTS (
+			SELECT
+				1
+			FROM
+				unnest(files) AS file
+			WHERE
+				file ~* '\.(mp4|webm)$'));
 
 -- name: HistoryOwners :many
 SELECT DISTINCT
@@ -304,7 +320,15 @@ WHERE
 	AND username = sqlc.arg(username)::text
 	AND (NOT sqlc.arg(only_with_coordinates)::boolean
 		OR (sqlc.arg(only_with_coordinates)::boolean
-			AND coordinates IS NOT NULL));
+			AND coordinates IS NOT NULL))
+	AND (NOT sqlc.arg(only_video)::boolean
+		OR EXISTS (
+			SELECT
+				1
+			FROM
+				unnest(files) AS file
+			WHERE
+				file ~* '\.(mp4|webm)$'));
 
 -- name: HistoryRemove :exec
 DELETE FROM Histories
