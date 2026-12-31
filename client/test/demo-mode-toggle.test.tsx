@@ -337,4 +337,88 @@ describe("HistorySearchForm demo mode categories refetch", () => {
 			expect(screen.getByTestId("history-item").textContent).toBe("old_owner:post_123:cats");
 		});
 	});
+
+	it("re-runs the search when demo mode is disabled with Exclusive on and no categories selected", async () => {
+		// Exclusive with an empty selection stays empty (uncategorized only)
+		// instead of expanding to all categories, so undoing demo mode does
+		// not change the category list by itself. The demo flag changing the
+		// search key is what refetches the histories without demo stripping.
+		setAuthCookie();
+		const searchHistoryRequests: HistoryRequest[] = [];
+
+		function Harness() {
+			const [histories, setHistories] = useState<ScrapeResponse[]>([]);
+			return (
+				<>
+					<DemoToggle />
+					<HistorySearchForm
+						dates={{ from: undefined, to: undefined }}
+						exclusive
+						setHistories={setHistories}
+					/>
+					<ul data-testid="history-items">
+						{histories.map((item) => (
+							<li key={`${item.postType}-${item.post}`} data-testid="history-item">
+								{item.postOwner}:{item.post}:{item.categories.join(",")}
+							</li>
+						))}
+					</ul>
+				</>
+			);
+		}
+
+		const queryClient = new QueryClient({
+			defaultOptions: {
+				mutations: { retry: false },
+				queries: { retry: false },
+			},
+		});
+		const transport = createRouterTransport(({ service }) => {
+			service(RakerServer, {
+				searchHistory(req) {
+					searchHistoryRequests.push(req);
+					// Mirror the server: demo searches carry no categories.
+					return { histories: [makeResult({ categories: req.demo ? [] : ["cats"] })], totalCount: 1n };
+				},
+				searchHistoryOwners() {
+					return { owners: [] };
+				},
+				getUserCategories() {
+					return { categories: ["cats", "dogs"] };
+				},
+			});
+		});
+
+		localStorage.setItem("raker-ui-demo-mode", "true");
+		render(
+			<TransportProvider transport={transport}>
+				<QueryClientProvider client={queryClient}>
+					<DemoModeProvider>
+						<UserProvider>
+							<Harness />
+							<Toaster />
+						</UserProvider>
+					</DemoModeProvider>
+				</QueryClientProvider>
+			</TransportProvider>,
+		);
+
+		await waitFor(() => {
+			expect(searchHistoryRequests).toHaveLength(1);
+		});
+		expect(searchHistoryRequests[0]).toMatchObject({ demo: true, exclusive: true, categories: [] });
+		await waitFor(() => {
+			expect(screen.getByTestId("history-item").textContent).toBe("old_owner:post_123:");
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "demo-on" }));
+
+		await waitFor(() => {
+			expect(searchHistoryRequests).toHaveLength(2);
+		});
+		expect(searchHistoryRequests[1]).toMatchObject({ demo: false, exclusive: true, categories: [] });
+		await waitFor(() => {
+			expect(screen.getByTestId("history-item").textContent).toBe("old_owner:post_123:cats");
+		});
+	});
 });

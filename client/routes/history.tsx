@@ -46,6 +46,7 @@ import { ThreadsIcon } from "@/components/ui/svgs/threads";
 import { TikTokIcon } from "@/components/ui/svgs/tiktok";
 import { VSCOIcon } from "@/components/ui/svgs/vsco";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useDemoMode } from "@/hooks/demo-mode-provider";
 import { useUser } from "@/hooks/user-provider";
 import { formatDateOnly, timestampFormat, Toaster } from "@/lib/utils";
@@ -247,6 +248,7 @@ export function HistoryPostCategoryForm({
 	formPrefix,
 	exclusiveField,
 	categoriesField,
+	selectionPresetField,
 }: {
 	availableCategories: string[];
 	showExclusive?: boolean;
@@ -261,6 +263,16 @@ export function HistoryPostCategoryForm({
 		name: string;
 		value: HistoryFormValues["categories"];
 		onToggleCategory: (category: string, checked: boolean) => void;
+	};
+	/**
+	 * Two-state preset ("all" = every category with Exclusive off, "none" = no
+	 * categories with Exclusive on), rendered as a toggle group alongside the
+	 * Exclusive switch. `value` is derived from categories/exclusive, so it is
+	 * `undefined` (no item pressed) while the selection is anything in between.
+	 */
+	selectionPresetField?: {
+		value: "all" | "none" | undefined;
+		onChange: (preset: "all" | "none") => void;
 	};
 }) {
 	const prefix = formPrefix ?? useId();
@@ -298,6 +310,29 @@ export function HistoryPostCategoryForm({
 									</FieldContent>
 								</Field>
 							</FieldLabel>
+							{selectionPresetField ? (
+								<ToggleGroup
+									aria-label="Category selection preset"
+									className="h-auto gap-0.5 self-stretch rounded-lg border border-input bg-background p-0.5 shadow-xs"
+									value={selectionPresetField.value ? [selectionPresetField.value] : []}
+									onValueChange={(values) => {
+										const preset = values[0];
+										// Clicking the pressed item deselects it (empty array); the
+										// preset is derived from categories/exclusive, so never
+										// treat unselecting as a preset change.
+										if (preset === "all" || preset === "none") {
+											selectionPresetField.onChange(preset);
+										}
+									}}
+								>
+									<ToggleGroupItem value="all" className="h-full">
+										All
+									</ToggleGroupItem>
+									<ToggleGroupItem value="none" className="h-full">
+										None
+									</ToggleGroupItem>
+								</ToggleGroup>
+							) : null}
 							<Separator orientation="vertical" />
 						</>
 					) : null}
@@ -502,6 +537,7 @@ function serializeSearchParams({
 	owners,
 	page,
 	dates,
+	demo,
 }: {
 	types: PostType[];
 	exclusive: boolean;
@@ -509,11 +545,13 @@ function serializeSearchParams({
 	owners?: OwnerPostType[];
 	page: bigint;
 	dates: DateRange;
+	demo: boolean;
 }) {
 	return JSON.stringify({
 		types: [...types].sort(),
 		exclusive,
 		categories: [...categories].sort(),
+		demo,
 		owners: (owners ?? [])
 			.map(({ owner, type }) => ({ owner, type }))
 			.sort((a, b) => a.owner.localeCompare(b.owner) || a.type - b.type),
@@ -615,6 +653,7 @@ export function HistorySearchForm({
 			owners: searchParams.owners,
 			page: searchParams.page,
 			dates: searchParams.dates,
+			demo: isDemoMode,
 		});
 
 		lastExecutedSearch.current = key;
@@ -685,14 +724,19 @@ export function HistorySearchForm({
 
 	const validSearchCategories = categories.filter((category) => availableCategories.includes(category));
 	// In non-demo mode an empty category selection is the unfiltered default,
-	// which the queries express as all of the user's categories: a post matches
-	// any of them, and uncategorized posts match the exact-set clause. Demo
-	// requests carry no category filter; the demo flag bypasses the predicate.
+	// which the non-exclusive queries express as all of the user's categories:
+	// a post matches any of them, and uncategorized posts match the exact-set
+	// clause. With Exclusive on, the queries instead match the exact category
+	// set, so an empty selection means uncategorized posts only and must be
+	// preserved as-is rather than expanding to all categories. Demo requests
+	// carry no category filter; the demo flag bypasses the predicate.
 	// When demo mode is undone, this injects the non-demo default into the
 	// search (and changes the search key), so the histories refetch with the
-	// database categories instead of the demo-stripped empty selection.
+	// database categories instead of the demo-stripped empty selection. The
+	// demo flag is also part of the search key, so the Exclusive empty case
+	// above (where the category list does not change) refetches on a toggle too.
 	const defaultSearchCategories =
-		!isDemoMode && validSearchCategories.length === 0 ? availableCategories : validSearchCategories;
+		!isDemoMode && !exclusive && validSearchCategories.length === 0 ? availableCategories : validSearchCategories;
 	const incomingSearchKey = serializeSearchParams({
 		types,
 		exclusive,
@@ -700,6 +744,7 @@ export function HistorySearchForm({
 		owners,
 		page: currentPage,
 		dates,
+		demo: isDemoMode,
 	});
 	const nonOwnerIncomingSearchKey = serializeSearchParams({
 		types,
@@ -708,6 +753,7 @@ export function HistorySearchForm({
 		owners: [],
 		page: currentPage,
 		dates,
+		demo: isDemoMode,
 	});
 
 	useEffect(() => {
@@ -880,6 +926,28 @@ export function HistorySearchForm({
 											name: exclusiveField.name,
 											value: exclusiveField.state.value,
 											onChange: exclusiveField.handleChange,
+										}}
+										selectionPresetField={{
+											value:
+												exclusiveField.state.value && categoriesField.state.value.length === 0
+													? "none"
+													: !exclusiveField.state.value &&
+														  categoriesField.state.value.length ===
+																availableCategories.length &&
+														  availableCategories.every((category) =>
+																categoriesField.state.value.includes(category),
+														  )
+														? "all"
+														: undefined,
+											onChange: (preset) => {
+												if (preset === "all") {
+													form.setFieldValue("exclusive", false);
+													form.setFieldValue("categories", [...availableCategories]);
+												} else {
+													form.setFieldValue("exclusive", true);
+													form.setFieldValue("categories", []);
+												}
+											},
 										}}
 										formPrefix="search"
 										categoriesField={{

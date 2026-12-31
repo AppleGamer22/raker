@@ -373,6 +373,17 @@ function getCategoryCheckbox(category: string): HTMLElement {
 	return el;
 }
 
+function isCategoryChecked(category: string): boolean {
+	// The category id is on Base UI's hidden native input, whose `checked`
+	// property reflects the selection (the visible root has no aria-checked).
+	return (getCategoryCheckbox(category) as HTMLInputElement).checked;
+}
+
+function isPresetPressed(name: "All" | "None"): boolean {
+	const item = screen.getByRole("button", { name });
+	return item.getAttribute("aria-pressed") === "true" || item.hasAttribute("data-pressed");
+}
+
 function getExclusiveSwitch(): HTMLElement {
 	const el = document.getElementById("search-category-exclusive");
 	if (!el) {
@@ -610,6 +621,263 @@ describe("HistorySearchForm", () => {
 			expect(searchHistorySpy.mock.calls[2]?.[0].exclusive).toBe(false);
 			await waitFor(() => {
 				expect(screen.getByTestId("total-count").textContent).toBe("3");
+			});
+		});
+
+		it("preserves an empty category selection on autoSubmit when Exclusive is On instead of expanding it to all categories", async () => {
+			const { searchHistorySpy } = renderHistorySearchForm({
+				autoSubmit: true,
+				exclusive: true,
+				categories: [],
+			});
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			});
+
+			// Exclusive with no categories selected matches only uncategorized
+			// posts on the server, so the empty selection must be sent as-is
+			// rather than expanded to the full category list.
+			expect(searchHistorySpy.mock.calls[0]?.[0]).toMatchObject({
+				exclusive: true,
+				categories: [],
+			});
+
+			const trigger = await openFiltersPanel();
+			await waitFor(() => {
+				expect(trigger.textContent).toContain("Exclusive: On");
+				expect(trigger.textContent).toContain("No categories selected");
+				for (const category of ["travel", "food", "art"]) {
+					expect(isCategoryChecked(category)).toBe(false);
+				}
+			});
+			expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+		});
+
+		it("preserves an empty category selection submitted with Exclusive On after the URL syncs it back", async () => {
+			const { searchHistorySpy, onSearchSubmitSpy, rerenderWithProps } = renderHistorySearchForm({
+				autoSubmit: true,
+				exclusive: false,
+				categories: [],
+			});
+
+			// The unfiltered non-exclusive default still expands to all categories.
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			});
+			expect(searchHistorySpy.mock.calls[0]?.[0]).toMatchObject({
+				exclusive: false,
+				categories: ["travel", "food", "art"],
+			});
+
+			const trigger = await openFiltersPanel();
+			await waitFor(() => {
+				expect(isCategoryChecked("travel")).toBe(true);
+			});
+
+			fireEvent.click(getExclusiveSwitch());
+			for (const category of ["travel", "food", "art"]) {
+				fireEvent.click(getCategoryCheckbox(category));
+			}
+
+			await waitFor(() => {
+				expect(trigger.textContent).toContain("Exclusive: On");
+				expect(trigger.textContent).toContain("No categories selected");
+			});
+
+			submitSearchForm();
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(2);
+			});
+			expect(searchHistorySpy.mock.calls[1]?.[0]).toMatchObject({
+				exclusive: true,
+				categories: [],
+			});
+			expect(onSearchSubmitSpy).toHaveBeenCalledWith(
+				expect.objectContaining({ categories: [], exclusive: true }),
+			);
+
+			// The parent syncs the submitted values into the URL (categories: []
+			// is the stripped default) and back into the form props. That
+			// round-trip must not revert the selection to all categories.
+			rerenderWithProps({
+				autoSubmit: true,
+				exclusive: true,
+				categories: [],
+			});
+
+			await waitFor(() => {
+				for (const category of ["travel", "food", "art"]) {
+					expect(isCategoryChecked(category)).toBe(false);
+				}
+			});
+			const syncedTrigger = document.querySelector('[data-slot="collapsible-trigger"]');
+			expect(syncedTrigger?.textContent).toContain("Exclusive: On");
+			expect(syncedTrigger?.textContent).toContain("No categories selected");
+			expect(searchHistorySpy).toHaveBeenCalledTimes(2);
+			expect(searchHistorySpy.mock.calls[1]?.[0]).toMatchObject({
+				exclusive: true,
+				categories: [],
+			});
+		});
+
+		it("selects all categories with Exclusive off when the All preset toggle is pressed", async () => {
+			const { searchHistorySpy, getUserCategoriesSpy, rerenderWithProps } = renderHistorySearchForm({
+				autoSubmit: false,
+			});
+
+			await waitFor(() => {
+				expect(getUserCategoriesSpy).toHaveBeenCalledTimes(1);
+			});
+
+			const trigger = await openFiltersPanel();
+
+			// The preset toggle group stretches to the toggle chips' height (no
+			// fixed h-9) so it lines up vertically with Exclusive/Only Video,
+			// and its items fill that height. The initial selection (no
+			// categories, Exclusive off) matches neither preset.
+			const presetGroup = document.querySelector('[data-slot="toggle-group"]');
+			expect(presetGroup?.classList.contains("h-auto")).toBe(true);
+			expect(presetGroup?.classList.contains("self-stretch")).toBe(true);
+			expect(presetGroup?.classList.contains("h-9")).toBe(false);
+			for (const name of ["All", "None"] as const) {
+				const item = screen.getByRole("button", { name });
+				expect(item.classList.contains("h-full")).toBe(true);
+				expect(item.classList.contains("h-9")).toBe(false);
+				expect(isPresetPressed(name)).toBe(false);
+			}
+
+			// Start from a partial selection with Exclusive on, so the toggle
+			// has to flip both the categories and the exclusive flag.
+			fireEvent.click(getCategoryCheckbox("travel"));
+			fireEvent.click(getExclusiveSwitch());
+			await waitFor(() => {
+				expect(trigger.textContent).toContain("Exclusive: On");
+				expect(isCategoryChecked("travel")).toBe(true);
+				expect(isCategoryChecked("food")).toBe(false);
+				// A partial selection is neither preset, so nothing is pressed.
+				expect(isPresetPressed("All")).toBe(false);
+				expect(isPresetPressed("None")).toBe(false);
+			});
+
+			fireEvent.click(screen.getByRole("button", { name: "All" }));
+
+			// Pressing a preset updates the form state only; it does not search yet.
+			expect(searchHistorySpy).not.toHaveBeenCalled();
+			await waitFor(() => {
+				expect(isPresetPressed("All")).toBe(true);
+				expect(isPresetPressed("None")).toBe(false);
+				expect(trigger.textContent).toContain("Exclusive: Off");
+				expect(trigger.textContent).toContain("travel");
+				expect(trigger.textContent).toContain("food");
+				expect(trigger.textContent).toContain("art");
+				for (const category of ["travel", "food", "art"]) {
+					expect(isCategoryChecked(category)).toBe(true);
+				}
+			});
+
+			submitSearchForm();
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			});
+			expect(searchHistorySpy.mock.calls[0]?.[0]).toMatchObject({
+				categories: ["travel", "food", "art"],
+				exclusive: false,
+			});
+			await waitFor(() => {
+				expect(screen.getByTestId("total-count").textContent).toBe("4");
+			});
+
+			// The submitted values synced back through the URL must be preserved
+			// without re-running the search.
+			rerenderWithProps({
+				autoSubmit: true,
+				exclusive: false,
+				categories: ["travel", "food", "art"],
+			});
+			await waitFor(() => {
+				expect(isPresetPressed("All")).toBe(true);
+				for (const category of ["travel", "food", "art"]) {
+					expect(isCategoryChecked(category)).toBe(true);
+				}
+			});
+			expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+		});
+
+		it("selects no categories with Exclusive on when the None preset toggle is pressed and preserves it through the URL sync", async () => {
+			const { searchHistorySpy, onSearchSubmitSpy, getUserCategoriesSpy, rerenderWithProps } =
+				renderHistorySearchForm({
+					autoSubmit: false,
+				});
+
+			await waitFor(() => {
+				expect(getUserCategoriesSpy).toHaveBeenCalledTimes(1);
+			});
+
+			const trigger = await openFiltersPanel();
+
+			// Start from a partial selection with Exclusive off.
+			fireEvent.click(getCategoryCheckbox("travel"));
+			fireEvent.click(getCategoryCheckbox("food"));
+			await waitFor(() => {
+				expect(trigger.textContent).toContain("Exclusive: Off");
+				expect(isCategoryChecked("travel")).toBe(true);
+				expect(isCategoryChecked("food")).toBe(true);
+				// A partial selection is neither preset, so nothing is pressed.
+				expect(isPresetPressed("All")).toBe(false);
+				expect(isPresetPressed("None")).toBe(false);
+			});
+
+			fireEvent.click(screen.getByRole("button", { name: "None" }));
+
+			// Pressing a preset updates the form state only; it does not search yet.
+			expect(searchHistorySpy).not.toHaveBeenCalled();
+			await waitFor(() => {
+				expect(isPresetPressed("None")).toBe(true);
+				expect(isPresetPressed("All")).toBe(false);
+				expect(trigger.textContent).toContain("Exclusive: On");
+				expect(trigger.textContent).toContain("No categories selected");
+				for (const category of ["travel", "food", "art"]) {
+					expect(isCategoryChecked(category)).toBe(false);
+				}
+			});
+
+			submitSearchForm();
+
+			await waitFor(() => {
+				expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			});
+			expect(searchHistorySpy.mock.calls[0]?.[0]).toMatchObject({
+				categories: [],
+				exclusive: true,
+			});
+			expect(onSearchSubmitSpy).toHaveBeenCalledWith(
+				expect.objectContaining({ categories: [], exclusive: true }),
+			);
+
+			// The parent syncs the submitted values into the URL (categories: []
+			// is the stripped default) and back into the form props. That
+			// round-trip must not revert the empty selection to all categories.
+			rerenderWithProps({
+				autoSubmit: true,
+				exclusive: true,
+				categories: [],
+			});
+			await waitFor(() => {
+				expect(isPresetPressed("None")).toBe(true);
+				for (const category of ["travel", "food", "art"]) {
+					expect(isCategoryChecked(category)).toBe(false);
+				}
+			});
+			const syncedTrigger = document.querySelector('[data-slot="collapsible-trigger"]');
+			expect(syncedTrigger?.textContent).toContain("Exclusive: On");
+			expect(syncedTrigger?.textContent).toContain("No categories selected");
+			expect(searchHistorySpy).toHaveBeenCalledTimes(1);
+			expect(searchHistorySpy.mock.calls[0]?.[0]).toMatchObject({
+				categories: [],
+				exclusive: true,
 			});
 		});
 
